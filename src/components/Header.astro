@@ -40,29 +40,217 @@ const shortName = SITE[locale].shortName;
 const isActive = (href: string) =>
   href === `/${locale}/` ? pathname === `/${locale}/` || pathname === `/${locale}` : pathname.startsWith(href);
 ---
-<header style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);">
-  <div class="container" style="display:flex;align-items:center;justify-content:space-between;height:64px;">
-    <a href={`/${locale}/`} style="display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.05rem;color:var(--primary-dark);">
-      <img src="/mint-logo-orig.png" alt="MINT" style="display:block;height:36px;width:auto;filter:saturate(0.94) brightness(0.92);" />
+<header class="site-header">
+  <div class="container header-inner">
+    <a href={`/${locale}/`} class="brand">
+      <img src="/mint-logo-orig.png" alt="MINT" />
       <span>{shortName}</span>
     </a>
-    <nav style="display:flex;align-items:center;gap:18px;">
+
+    <nav class="desktop-nav" aria-label="main navigation">
       {nav.map((item) => (
-        <a href={item.href} style={`color:${isActive(item.href) ? 'var(--primary)' : 'var(--text)'};font-weight:${isActive(item.href) ? '600' : '400'};`}>{item.label}</a>
+        <a href={item.href} class:list={['nav-link', { active: isActive(item.href) }]}>{item.label}</a>
       ))}
-      <details style="position:relative;">
-        <summary style="cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1.5px solid var(--primary);border-radius:999px;color:var(--primary);font-size:.9rem;user-select:none;">{currentLabel} ▾</summary>
-        <div style="position:absolute;inset-inline-end:0;top:115%;background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px;min-width:130px;box-shadow:0 8px 24px rgba(0,0,0,.08);">
+      <details class="lang-switch">
+        <summary>{currentLabel} <span class="caret">▾</span></summary>
+        <div class="lang-dropdown">
           {languages.map((l) => (
-            <a href={switchTo(l.code)} style={`display:block;padding:8px 12px;border-radius:8px;color:${l.code === locale ? 'var(--primary)' : 'var(--text)'};font-weight:${l.code === locale ? '600' : '400'};`}>{l.label}</a>
+            <a href={switchTo(l.code)} class:list={['lang-item', { active: l.code === locale }]}>{l.label}</a>
           ))}
         </div>
       </details>
     </nav>
+
+    <details class="mobile-menu">
+      <summary class="mobile-toggle" aria-label="menu">
+        <span class="hamburger"><i></i><i></i><i></i></span>
+      </summary>
+      <div class="mobile-panel">
+        <nav class="mobile-nav" aria-label="mobile navigation">
+          {nav.map((item) => (
+            <a href={item.href} class:list={['mobile-nav-link', { active: isActive(item.href) }]}>{item.label}</a>
+          ))}
+        </nav>
+        <div class="mobile-langs">
+          {languages.map((l) => (
+            <a href={switchTo(l.code)} class:list={['mobile-lang', { active: l.code === locale }]}>{l.label}</a>
+          ))}
+        </div>
+      </div>
+    </details>
   </div>
 </header>
 
 <style>
-  summary::-webkit-details-marker { display: none; }
-  details[open] summary { background: var(--primary); color: #fff; }
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--primary-dark);
+    flex-shrink: 0;
+  }
+  .brand img {
+    display: block;
+    height: 36px;
+    width: auto;
+    filter: saturate(0.94) brightness(0.92);
+  }
+
+  .desktop-nav {
+    display: none;
+    align-items: center;
+    gap: 18px;
+  }
+  .nav-link {
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  .lang-switch {
+    position: relative;
+  }
+  .lang-switch summary,
+  .mobile-toggle {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .lang-switch summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1.5px solid var(--primary);
+    border-radius: 999px;
+    color: var(--primary);
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .caret {
+    font-size: 0.8rem;
+  }
+  .lang-dropdown {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 115%;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    min-width: 130px;
+    max-height: 70vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    z-index: 60;
+  }
+  .lang-item {
+    display: block;
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: var(--text);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .lang-switch[open] > summary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .lang-switch[open] .lang-item.active {
+    color: var(--primary);
+  }
+
+  .nav-link.active,
+  .lang-item.active,
+  .mobile-nav-link.active,
+  .mobile-lang.active {
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .mobile-menu {
+    display: block;
+  }
+  .mobile-toggle {
+    padding: 8px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .hamburger {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 24px;
+  }
+  .hamburger i {
+    display: block;
+    height: 2px;
+    background: var(--primary-dark);
+    border-radius: 2px;
+  }
+  .mobile-menu[open] .hamburger i {
+    background: var(--primary);
+  }
+  .mobile-panel {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+    padding: 4px 20px 18px;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+  .mobile-nav {
+    display: flex;
+    flex-direction: column;
+  }
+  .mobile-nav-link {
+    display: block;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border);
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .mobile-langs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .mobile-lang {
+    display: inline-block;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.9rem;
+  }
+  .mobile-lang.active {
+    border-color: var(--primary);
+  }
+
+  @media (min-width: 820px) {
+    .desktop-nav {
+      display: flex;
+    }
+    .mobile-menu {
+      display: none;
+    }
+  }
 </style>
