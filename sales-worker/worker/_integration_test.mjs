@@ -62,7 +62,7 @@ const env = {
 
 const { default: worker } = await import('./_bundle.mjs');
 const BASE = 'http://localhost';
-const AUTH = { Authorization: 'Bearer dev-token', 'Content-Type': 'application/json' };
+const AUTH = { Authorization: 'Bearer test-session-secret', 'Content-Type': 'application/json' };
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {

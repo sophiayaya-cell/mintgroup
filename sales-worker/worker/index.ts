@@ -178,7 +178,7 @@ async function authenticate(request: Request, env: Env): Promise<boolean> {
   const auth = request.headers.get('Authorization');
   if (auth && auth.startsWith('Bearer ')) {
     const token = auth.slice(7);
-    if (token === env.SESSION_SECRET || token === 'dev-token') return true;
+    if (token === env.SESSION_SECRET) return true;
   }
   // 方式 2：x-api-key（SALES_API_KEY，用于 analytics 只读接口 / 服务端调用）
   const apiKey = request.headers.get('x-api-key');
