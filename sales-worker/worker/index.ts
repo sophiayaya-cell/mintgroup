@@ -86,6 +86,9 @@ export interface Env {
   STARTUPHUB_BASE_URL?: string;
   REVOR_API_KEY?: string;
   REVOR_BASE_URL?: string;
+  SERP_PROVIDER?: string;
+  SERP_API_KEY?: string;
+  SERP_API_URL?: string;
   SEND_QUEUE?: {
     send(message: unknown): Promise<unknown>;
   };

@@ -126,7 +126,7 @@ button,input,textarea,select{font:inherit}
       <a class="nav-item" href="./outreach.html">✉️ 外联序列</a>
       <a class="nav-item" href="./analytics.html">📊 数据分析</a>
     </nav>
-    <div class="sidebar-footer">客户与商机数据：mintgroup-sales (D1)<br>外部搜索：可插拔获客引擎</div>
+    <div class="sidebar-footer">客户与商机数据：mintgroup-sales (D1)<br>公开搜索 + 官网信息抓取</div>
   </aside>
 
   <main class="main">
@@ -270,6 +270,7 @@ button,input,textarea,select{font:inherit}
   <div class="modal wide">
     <div class="modal-head"><h3>审核触达草稿</h3><button class="close" data-close="draftModal">×</button></div>
     <div class="tiny" id="draftRecipient" style="margin-bottom:10px"></div>
+    <div class="tiny" id="draftEvidence" style="margin-bottom:10px;color:var(--purple)"></div>
     <div class="field"><label>主题</label><input id="d_subject"></div>
     <div class="field"><label>正文</label><textarea id="d_body" style="min-height:280px"></textarea></div>
     <label class="approval"><input type="checkbox" id="d_approved"><span>我已核对收件人、产品信息、价格和措辞，同意通过已配置邮箱发送。系统会追加退订链接。</span></label>
@@ -282,6 +283,30 @@ button,input,textarea,select{font:inherit}
   </div>
 </div>
 
+<div class="modal-mask" id="candidateModal">
+  <div class="modal">
+    <div class="modal-head"><h3>补充候选信息</h3><button class="close" data-close="candidateModal">×</button></div>
+    <div class="tiny" style="margin-bottom:12px">人工补充会记录在候选线索中，并标记为人工来源。</div>
+    <div class="field"><label>公司名称</label><input id="c_company"></div>
+    <div class="grid2">
+      <div class="field"><label>国家</label><input id="c_country"></div>
+      <div class="field"><label>行业</label><input id="c_industry"></div>
+    </div>
+    <div class="field"><label>官网</label><input id="c_website"></div>
+    <div class="grid2">
+      <div class="field"><label>联系人</label><input id="c_contact"></div>
+      <div class="field"><label>职位</label><input id="c_title"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>邮箱</label><input id="c_email" type="email"></div>
+      <div class="field"><label>电话（含国家区号）</label><input id="c_phone"></div>
+    </div>
+    <div class="field"><label>LinkedIn</label><input id="c_linkedin"></div>
+    <div class="err" id="candidateErr"></div>
+    <div class="modal-actions"><button class="btn" data-close="candidateModal">取消</button><button class="btn btn-primary" id="saveCandidateBtn">保存补充</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script>
 const API='/api/sales';
@@ -291,6 +316,8 @@ let candidateStatus='';
 let editingDraft=null;
 let pollTimer=null;
 let revorConfigured=false;
+let candidateCache=[];
+let editingCandidateId='';
 
 async function api(path,opts={}){
   const r=await fetch(API+path,{...opts,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})}});
@@ -321,15 +348,19 @@ function sourceLabel(s){return ({customs_dataset:'海关数据',free_web:'公开
 async function loadOverview(){
   const o=await api('/agent/overview');
   const p=o.provider||{};
+  const serp=p.serp||{};
   revorConfigured=!!p.configured;
   document.getElementById('providerDot').classList.add('on');
-  document.getElementById('providerTitle').textContent=p.configured?'实时增强与免费获客均已启用':'内置免费获客模式已启用';
+  document.getElementById('providerTitle').textContent=serp.configured
+    ?`第三方 SERP（${serp.provider||'serper'}）与官网抓取已启用`
+    :'内置免费获客模式已启用';
   const customs=o.customs||{};
   document.getElementById('providerDetail').textContent='无需第三方套餐：支持公开搜索发现企业、官网公开联系方式提取、海关数据匹配、线索评分与开发信生成。'
     + (p.configured?' 已额外连接 REVORAI 实时增强。':' 可选连接 REVORAI 以增加实时深度搜索。')
+    + (serp.configured?' 第三方 SERP 已连接。':' 第三方 SERP 未配置，当前使用公开搜索回退。')
     + ` 内部海关数据：${customs.count||0} 条（可开发 ${customs.eligible||0}，待复核 ${customs.review||0}，排除 ${customs.excluded||0}）。`;
   const badge=document.getElementById('providerBadge');
-  badge.textContent=p.configured?'免费+增强':'免费模式'; 
+  badge.textContent=serp.configured?'SERP 已连接':(p.configured?'REVOR 已连接':'免费模式');
   badge.className='badge badge-completed';
   document.getElementById('mProjects').textContent=o.projects?.count||0;
   document.getElementById('mPending').textContent=o.candidates?.pending||0;
@@ -390,29 +421,36 @@ async function loadCandidates(){
   if(candidateStatus)path+='&status='+encodeURIComponent(candidateStatus);
   const r=await api(path);
   const list=r.data||[];
+  candidateCache=list;
   document.getElementById('candidateHint').textContent=`${list.length} 条`;
   const box=document.getElementById('candidateList');
   if(!list.length){box.innerHTML='<div class="empty">当前筛选下没有候选线索。<br>启动智能挖掘，或手工加入一家公司。</div>';return;}
   box.innerHTML=list.map(c=>{
     const evidence=(()=>{try{return JSON.parse(c.evidence_json||'{}')}catch{return{}}})();
     const evidenceText=evidence.description||evidence.criteria?.description||evidence.match?.reason||c.description||'等待进一步调研。';
+    const missing=[!c.contact_name&&'联系人',!c.contact_title&&'职位',!c.email&&'邮箱',!c.phone&&'电话',!c.country&&'国家',!c.website&&'官网'].filter(Boolean);
     return `<article class="candidate">
       <div class="candidate-head">
         <div><h4>${esc(c.company_name)}</h4><div class="company-meta"><span>${esc(c.country||'国家待补')}</span><span>${esc(c.industry||'行业待补')}</span><span>${esc(sourceLabel(c.source))}</span>${safeUrl(c.website)?`<a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>`:''}</div></div>
         <div><span class="badge badge-${esc(c.priority||'C')}">${esc(c.priority||'C')} · ${c.fit_score||0}</span> <span class="${badgeClass(c.status)}">${statusLabel(c.status)}</span></div>
       </div>
       <div class="summary">${esc(evidenceText).slice(0,500)}</div>
+      ${missing.length?`<div class="tiny" style="margin-top:8px;color:var(--coral)">待补：${esc(missing.join('、'))}</div>`:''}
       <div class="contact-line">
         <span>联系人：${esc(c.contact_name||'待补')}</span>
         <span>职位：${esc(c.contact_title||'待补')}</span>
         <span>邮箱：${esc(c.email||'待补')}</span>
+        <span>电话：${esc(c.phone||'待补')}</span>
         <span>补全：${esc(statusLabel(c.enrichment_status))}</span>
       </div>
       <div class="actions">
         ${c.status==='pending_review'?`<button class="btn btn-sm btn-success" onclick="reviewCandidate('${esc(c.id)}','approved')">批准</button><button class="btn btn-sm btn-danger" onclick="reviewCandidate('${esc(c.id)}','rejected')">排除</button>`:''}
+        <button class="btn btn-sm" onclick="openCandidateEditor('${esc(c.id)}')">补充信息</button>
         <button class="btn btn-sm" onclick="enrichCandidate('${esc(c.id)}')">补全官网联系人</button>
+        <button class="btn btn-sm" onclick="openLinkedIn('${esc(c.id)}')">LinkedIn 核验</button>
         ${!c.imported_account_id?`<button class="btn btn-sm btn-primary" onclick="promoteCandidate('${esc(c.id)}')">导入客户池</button>`:''}
         ${c.imported_account_id&&c.email?`<button class="btn btn-sm" onclick="createDraft('${esc(c.id)}')">生成开发信</button>`:''}
+        ${c.imported_account_id&&c.phone?`<button class="btn btn-sm btn-success" onclick="openWhatsApp('${esc(c.id)}')">WhatsApp 触达</button>`:''}
       </div>
     </article>`;
   }).join('');
@@ -465,14 +503,65 @@ async function createDraft(id){
     openDraft(r.data);
   }catch(e){showErr('pageErr',e.message);}
 }
+function openCandidateEditor(id){
+  const c=candidateCache.find(x=>x.id===id);if(!c)return;
+  editingCandidateId=id;
+  document.getElementById('c_company').value=c.company_name||'';
+  document.getElementById('c_country').value=c.country||'';
+  document.getElementById('c_industry').value=c.industry||'';
+  document.getElementById('c_website').value=c.website||'';
+  document.getElementById('c_contact').value=c.contact_name||'';
+  document.getElementById('c_title').value=c.contact_title||'';
+  document.getElementById('c_email').value=c.email||'';
+  document.getElementById('c_phone').value=c.phone||'';
+  document.getElementById('c_linkedin').value=c.linkedin_url||'';
+  showErr('candidateErr','');showModal('candidateModal');
+}
+async function saveCandidate(){
+  if(!editingCandidateId)return;
+  try{
+    await api('/agent/candidates/'+encodeURIComponent(editingCandidateId),{method:'PUT',body:JSON.stringify({
+      company_name:document.getElementById('c_company').value,
+      country:document.getElementById('c_country').value,
+      industry:document.getElementById('c_industry').value,
+      website:document.getElementById('c_website').value,
+      contact_name:document.getElementById('c_contact').value,
+      contact_title:document.getElementById('c_title').value,
+      email:document.getElementById('c_email').value,
+      phone:document.getElementById('c_phone').value,
+      linkedin_url:document.getElementById('c_linkedin').value
+    })});
+    closeModal('candidateModal');toast('候选信息已人工补充');await loadCandidates();
+  }catch(e){showErr('candidateErr',e.message);}
+}
+async function openLinkedIn(id){
+  try{
+    const r=await api('/agent/candidates/'+encodeURIComponent(id)+'/linkedin-links');
+    const url=r.verified_profile||r.people_search||r.company_search;
+    if(!url){showErr('pageErr','没有可用的 LinkedIn 核验链接');return;}
+    window.open(url,'_blank','noopener');toast('已打开 LinkedIn，请人工核验后补充结果');
+  }catch(e){showErr('pageErr',e.message);}
+}
+async function openWhatsApp(id){
+  try{
+    const r=await api('/agent/candidates/'+encodeURIComponent(id)+'/whatsapp',{method:'POST',body:'{}'});
+    window.open(r.whatsapp_url,'_blank','noopener');
+    toast('WhatsApp 已打开并生成个性化消息，请在 WhatsApp 中确认发送');
+    await Promise.all([loadDrafts(),loadCandidates()]);
+  }catch(e){showErr('pageErr',e.message);}
+}
 
 function openDraft(d){
   editingDraft=d;
-  document.getElementById('draftRecipient').textContent=`收件人：${d.company_name||''} · ${d.email||''}`;
+  document.getElementById('draftRecipient').textContent=`${d.channel==='whatsapp'?'WhatsApp':'收件人'}：${d.company_name||''} · ${d.email||d.phone||''}`;
+  let personalization=null;try{personalization=JSON.parse(d.personalization_json||'null')}catch{}
+  document.getElementById('draftEvidence').textContent=personalization?.evidence?.length
+    ? `个性化依据：${personalization.evidence.join('；')}`
+    : '';
   document.getElementById('d_subject').value=d.subject||'';
   document.getElementById('d_body').value=d.body||'';
   document.getElementById('d_approved').checked=false;
-  document.getElementById('sendDraftBtn').disabled=d.status==='sent';
+  document.getElementById('sendDraftBtn').disabled=d.status==='sent'||d.channel==='whatsapp';
   showErr('draftErr','');
   showModal('draftModal');
 }
@@ -544,6 +633,7 @@ document.getElementById('candidateTabs').addEventListener('click',e=>{
 });
 document.getElementById('saveDraftBtn').addEventListener('click',saveDraft);
 document.getElementById('sendDraftBtn').addEventListener('click',sendDraft);
+document.getElementById('saveCandidateBtn').addEventListener('click',saveCandidate);
 
 async function refreshAll(){
   document.getElementById('pageErr').textContent='';

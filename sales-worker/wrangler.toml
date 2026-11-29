@@ -52,6 +52,8 @@ GITHUB_CLIENT_ID = "Ov23li5B9ExQ7fHwEaj5"
 #    wrangler secret put SESSION_SECRET      --name mintgroup-sales   # API 鉴权(Bearer token)
 #    wrangler secret put GITHUB_CLIENT_SECRET --name mintgroup-sales   # GitHub OAuth
 #    wrangler secret put REVOR_API_KEY          --name mintgroup-sales   # REVOR AI 客户挖掘/补全(可选)
+#    wrangler secret put SERP_API_KEY           --name mintgroup-sales   # 第三方 SERP(可选)
+#    SERP_PROVIDER 可选 serper / serpapi / tavily / brave，默认 serper。
 #
 #  邮箱发现/验证（Phase 2）已切换为 StartupHub 免费 SMTP 校验服务：
 #    - 默认端点已硬编码在 prospecting.ts（无需 secret、免 API key、免费）

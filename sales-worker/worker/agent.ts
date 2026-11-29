@@ -14,6 +14,9 @@ export interface AgentEnv {
   APP_BASE_URL?: string;
   REVOR_API_KEY?: string;
   REVOR_BASE_URL?: string;
+  SERP_PROVIDER?: string;
+  SERP_API_KEY?: string;
+  SERP_API_URL?: string;
   DISABLE_PUBLIC_WEB?: string;
 }
 
@@ -250,6 +253,10 @@ async function overview(env: AgentEnv): Promise<Response> {
       name: 'REVOR AI',
       configured: providerConfigured(env),
       base_url: providerBase(env),
+      serp: {
+        provider: text(env.SERP_PROVIDER, 40) || 'serper',
+        configured: Boolean(env.SERP_API_KEY),
+      },
     },
     projects: projects || {},
     jobs: jobs || {},
@@ -311,7 +318,7 @@ async function runDiscoveryJob(env: AgentEnv, jobId: string): Promise<void> {
       Number(request.count) || 25,
     );
     if (!providerConfigured(env)) {
-      const requested = Math.max(1, Math.min(Number(request.count) || 25, 25));
+      const requested = Math.max(1, Math.min(Number(request.count) || 25, 500));
       const web = customsCount >= requested
         ? { count: 0, skipped: true }
         : await runFreeWebDiscovery(env, project, jobId, requested - customsCount);
@@ -394,7 +401,7 @@ async function importCustomsCandidates(
   const searchText = [project.category, project.keywords, project.hs_codes, project.name]
     .map((value) => text(value, 1200)).join(' ').toLowerCase();
   const terms = [...new Set((searchText.match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g) || [])
-    .filter((term) => !['and', 'the', 'for', 'with', 'target', 'market', 'product'].includes(term)))];
+    .filter((term) => !['and','the','for','with','target','market','product','industrial','equipment','solution','solutions','service','services'].includes(term)))];
   const hsCodes = [...new Set((searchText.match(/\d{4,10}/g) || []))];
   const exclusionTerms = (text(project.exclusions, 800).match(/[a-z]{4,}|[\u4e00-\u9fff]{2,}/g) || []);
   if (!terms.length && !hsCodes.length) return 0;
@@ -415,7 +422,7 @@ async function importCustomsCandidates(
     const score = Math.min(100,
       15 + Math.min(38, matched.length * 9) + (hsMatched ? 20 : 0)
       + (countryHit ? 15 : 0) + (contactHit ? 10 : 0) + confidenceBonus);
-    scored.push({ row, score, matched });
+    if (score >= 50) scored.push({ row, score, matched });
   }
   scored.sort((a, b) => b.score - a.score);
   const selected = scored.slice(0, Math.max(1, Math.min(requestedCount, 100)));
@@ -486,11 +493,158 @@ async function fetchPublicText(url,maxBytes){const ctl=new AbortController();con
 
 function parseBingResults(xml){const out=[];for(const m of String(xml||'').matchAll(/<item>([\s\S]*?)<\/item>/gi)){const item=m[1];const take=(tag)=>{const r=new RegExp('<'+tag+'>([\\s\\S]*?)<\\/'+tag+'>','i').exec(item);return stripHtml(r?r[1]:'');};const url=safePublicUrl(take('link'));if(url){out.push({title:take('title'),url,snippet:take('description')});}}return out;}
 
-function extractPublicPageInfo(html,pageUrl){const source=String(html||'');const title=stripHtml((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)||[])[1]||'');const siteName=decodeWebEntities((/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const description=decodeWebEntities((/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const text=stripHtml(source).slice(0,12000);const emails=[...new Set((text.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map((x)=>x.toLowerCase()))].slice(0,5);const phones=[...new Set(text.match(/\+?\d[\d\s().-]{8,}\d/g)||[])].slice(0,4);const base=new URL(pageUrl);const links=[];for(const m of source.matchAll(/href=["']([^"'#]+)["']/gi)){try{const u=new URL(decodeWebEntities(m[1]),base);if(u.hostname.replace(/^www\./,'')===base.hostname.replace(/^www\./,'')&&/(contact|kontakt|about|imprint|impressum|company|关于|联系)/i.test(u.pathname)&&!links.includes(u.toString()))links.push(u.toString());}catch{}}return{title,siteName,description,text,emails,phones,contactLinks:links.slice(0,2)};}
+function extractPublicPageInfo(html,pageUrl){const source=String(html||'');const title=stripHtml((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)||[])[1]||'');const siteName=decodeWebEntities((/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const description=decodeWebEntities((/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const text=stripHtml(source).slice(0,12000);const emails=[...new Set((text.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map((x)=>x.toLowerCase()))].slice(0,5);const phones=[...new Set(text.match(/\+?\d[\d\s().-]{8,}\d/g)||[])].slice(0,4);const base=new URL(pageUrl);const links=[];const linkedinUrls=[];for(const m of source.matchAll(/href=["']([^"'#]+)["']/gi)){try{const u=new URL(decodeWebEntities(m[1]),base);if(/linkedin\.com\/(company|in)\//i.test(u.hostname+u.pathname)&&!linkedinUrls.includes(u.toString()))linkedinUrls.push(u.toString());if(u.hostname.replace(/^www\./,'')===base.hostname.replace(/^www\./,'')&&/(contact|kontakt|about|imprint|impressum|company|关于|联系)/i.test(u.pathname)&&!links.includes(u.toString()))links.push(u.toString());}catch{}}return{title,siteName,description,text,emails,phones,linkedinUrls:linkedinUrls.slice(0,5),contactLinks:links.slice(0,2)};}
+
+async function serpSearch(
+  env: AgentEnv,
+  query: string,
+  market: { country: string; language: string },
+  diagnostics?: { errors: unknown[] },
+): Promise<Array<{ title: string; url: string; snippet: string }>> {
+  if (!env.SERP_API_KEY) return [];
+  const provider = (env.SERP_PROVIDER || 'serper').toLowerCase();
+  let response: Response;
+  let payload: Record<string, unknown> = {};
+  let items: Array<Record<string, unknown>> = [];
+
+  if (provider === 'serper') {
+    response = await fetch(env.SERP_API_URL || 'https://google.serper.dev/search', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-KEY': env.SERP_API_KEY,
+        'User-Agent': 'MintSalesResearch/1.0',
+      },
+      body: JSON.stringify({
+        q: query.slice(0, 220),
+        num: 10,
+        gl: market.country || 'us',
+        hl: market.language || 'en',
+      }),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      diagnostics?.errors.push({ provider, operation: 'search', status: response.status, detail });
+    }
+    payload = response.ok ? await response.json() as Record<string, unknown> : {};
+    items = Array.isArray(payload.organic) ? payload.organic as Array<Record<string, unknown>> : [];
+  } else if (provider === 'serpapi') {
+    const params = new URLSearchParams({
+      engine: 'google',
+      q: query.slice(0, 220),
+      num: '10',
+      api_key: env.SERP_API_KEY,
+      gl: market.country || 'us',
+      hl: market.language || 'en',
+    });
+    response = await fetch(`https://serpapi.com/search.json?${params.toString()}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'MintSalesResearch/1.0' },
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      diagnostics?.errors.push({ provider, operation: 'search', status: response.status, detail });
+    }
+    payload = response.ok ? await response.json() as Record<string, unknown> : {};
+    items = Array.isArray(payload.organic_results)
+      ? payload.organic_results as Array<Record<string, unknown>>
+      : [];
+  } else if (provider === 'tavily') {
+    response = await fetch(env.SERP_API_URL || 'https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'MintSalesResearch/1.0' },
+      body: JSON.stringify({
+        api_key: env.SERP_API_KEY,
+        query: query.slice(0, 220),
+        max_results: 10,
+        search_depth: 'advanced',
+      }),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      diagnostics?.errors.push({ provider, operation: 'search', status: response.status, detail });
+    }
+    payload = response.ok ? await response.json() as Record<string, unknown> : {};
+    items = Array.isArray(payload.results) ? payload.results as Array<Record<string, unknown>> : [];
+  } else if (provider === 'brave') {
+    const params = new URLSearchParams({ q: query.slice(0, 220), count: '10' });
+    response = await fetch(`https://api.search.brave.com/res/v1/web/search?${params.toString()}`, {
+      headers: {
+        Accept: 'application/json',
+        'X-Subscription-Token': env.SERP_API_KEY,
+        'User-Agent': 'MintSalesResearch/1.0',
+      },
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      diagnostics?.errors.push({ provider, operation: 'search', status: response.status, detail });
+    }
+    payload = response.ok ? await response.json() as Record<string, unknown> : {};
+    const web = payload.web as Record<string, unknown> | undefined;
+    items = web && Array.isArray(web.results) ? web.results as Array<Record<string, unknown>> : [];
+  } else {
+    return [];
+  }
+
+  if (!items.length) diagnostics?.errors.push({ provider, operation: 'empty_result', status: response.status });
+  return items
+    .map((item) => ({
+      title: stripHtml(item.title || item.name),
+      url: safePublicUrl(item.link || item.url),
+      snippet: stripHtml(item.snippet || item.description || item.content),
+    }))
+    .filter((item) => item.url);
+}
 
 function parseJinaBingResults(markdown){const lines=String(markdown||'').split(/\r?\n/);const out=[];for(let i=0;i<lines.length;i++){const m=/^###\s+\[([^\]]+)\]\((https?:\/\/[^)]+)\)/.exec(lines[i].trim());if(!m)continue;const url=safePublicUrl(m[2]);if(!url)continue;let snippet='';for(let j=i+1;j<Math.min(i+7,lines.length);j++){const x=lines[j].trim();if(!x||/^\[https?:\/\//.test(x)||/^[A-Z][a-z]{2},/.test(x))continue;snippet=stripHtml(x);if(snippet)break;}out.push({title:stripHtml(m[1]),url,snippet});}return out;}
 
-async function runFreeWebDiscovery(env,project,jobId,maxResults){const diagnostics={queries:0,search_results:0,jina_fallbacks:0,unique_domains:0,fetched_pages:0,rejected:0,errors:[]};if(env.DISABLE_PUBLIC_WEB==='1')return{count:0,...diagnostics};const product=text(project.category,180)||text(project.name,180);if(!product)return{count:0,...diagnostics};const keywordList=text(project.keywords,600).split(/[,，;；]+/).map((x)=>x.trim()).filter(Boolean).slice(0,3);const primary=[product,...keywordList].join(' ').slice(0,220);const countries=text(project.target_countries,400).split(/[,，;；]+/).map((x)=>x.trim()).filter((x)=>x&&!/(全球|worldwide|global|any)/i.test(x)).slice(0,2);const queryList=countries.length?countries.map((country)=>'"'+primary+'" (importer OR distributor OR buyer) "'+country+'" -dictionary -wikipedia'):['"'+primary+'" (importer OR distributor OR buyer) -dictionary -wikipedia -manufacturer','"'+primary+'" "contact us" -dictionary -wikipedia'];const searchResults=[];for(const query of queryList.slice(0,2)){diagnostics.queries++;const url='https://www.bing.com/search?format=rss&q='+encodeURIComponent(query);let xml=await fetchPublicText(url,180000);let parsed=xml?parseBingResults(xml):[];if(parsed.length===0){const jinaUrl='https://r.jina.ai/http://www.bing.com/search?q='+encodeURIComponent(query);const markdown=await fetchPublicText(jinaUrl,220000);const fallback=markdown?parseJinaBingResults(markdown):[];if(fallback.length){parsed=fallback;diagnostics.jina_fallbacks++;}}diagnostics.search_results+=parsed.length;searchResults.push(...parsed.slice(0,10).map((r,index)=>({...r,query,rank:index+1,country:countries[0]||''})));}const excludedDomains=/(bing\.com|microsoft\.com|linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|dictionary\.cambridge\.org|merriam-webster\.com|alibaba\.com|made-in-china\.com|europages\.|tradeindia\.com|go4worldbusiness\.com|amazon\.)/i;const unique=[];const seen=new Set();for(const result of searchResults.sort((a,b)=>a.rank-b.rank)){const domain=websiteDomain(result.url);if(!domain||excludedDomains.test(domain)||seen.has(domain))continue;seen.add(domain);unique.push({...result,domain});if(unique.length>=Math.min(Math.max(maxResults||8,3),8))break;}diagnostics.unique_domains=unique.length;const terms=[...new Set((primary.toLowerCase().match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g)||[]).filter((x)=>!['and','the','for','with','company','product','industrial','machine','machinery','packaging','supplier','manufacturer'].includes(x)))].slice(0,15);const leads=await Promise.all(unique.map(async(result)=>{const root='https://'+result.domain+'/';let html=await fetchPublicText(root,240000);if(!html)html=await fetchPublicText(result.url,240000);if(html)diagnostics.fetched_pages++;let info=extractPublicPageInfo(html,html?root:result.url);if(!info.emails.length&&info.contactLinks.length){const extras=await Promise.all(info.contactLinks.map((u)=>fetchPublicText(u,180000)));const merged=extras.join(' ');if(merged){diagnostics.fetched_pages+=extras.filter(Boolean).length;info=extractPublicPageInfo(html+' '+merged,root);}}const hay=[result.title,result.snippet,info.title,info.siteName,info.description,info.text].join(' ').toLowerCase();const matched=terms.filter((term)=>hay.includes(term));const buyerSignal=/(importer|import|distributor|wholesale|procurement|purchasing|buyer|retailer|brand owner|oem)/i.test(hay);const score=Math.min(100,20+(matched.length?Math.min(32,matched.length*8):10)+(buyerSignal?15:0)+(info.emails.length?15:0)+(info.phones.length?8:0)+(info.contactLinks.length?5:0)+(result.country?5:0));if(score<45){diagnostics.rejected++;return null;}const cleanTitle=(info.siteName||result.title||result.domain).split(/[|–—:]/)[0].replace(/\b(contact|home|official site)\b/ig,'').trim();return{company_name:cleanTitle.slice(0,240)||result.domain,country:result.country||'',website:root,source_url:result.url,description:(info.description||result.snippet||info.text).slice(0,3000),email:info.emails[0]||null,phone:info.phones[0]||null,score,matched,buyerSignal,evidence:{search_title:result.title,search_snippet:result.snippet,search_rank:result.rank,query:result.query,matched_terms:matched,official_page:(info.description||info.text).slice(0,500),emails:info.emails,phones:info.phones,contact_urls:info.contactLinks}};}));const valid=leads.filter(Boolean);if(!valid.length)return{count:0,...diagnostics};const statements=[];for(const lead of valid){const dedupe=websiteDomain(lead.website)||normalizeCompany(lead.company_name);statements.push(env.DB.prepare("INSERT INTO lead_candidates (id, project_id, job_id, company_name, normalized_name, country, website, industry, company_type, description, source, source_url, evidence_json, contact_name, contact_title, email, phone, fit_score, priority, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'free_web', ?, ?, NULL, ?, ?, ?, ?, ?, ?) ON CONFLICT(project_id, dedupe_key) DO UPDATE SET job_id = CASE WHEN lead_candidates.status IN ('imported','contacted') THEN lead_candidates.job_id ELSE excluded.job_id END, company_name = excluded.company_name, country = COALESCE(NULLIF(excluded.country, ''), lead_candidates.country), website = COALESCE(NULLIF(excluded.website, ''), lead_candidates.website), industry = COALESCE(NULLIF(excluded.industry, ''), lead_candidates.industry), description = COALESCE(NULLIF(excluded.description, ''), lead_candidates.description), evidence_json = CASE WHEN lead_candidates.source IN ('revor','customs_dataset') THEN lead_candidates.evidence_json ELSE excluded.evidence_json END, email = COALESCE(NULLIF(lead_candidates.email, ''), excluded.email), phone = COALESCE(NULLIF(lead_candidates.phone, ''), excluded.phone), fit_score = MAX(lead_candidates.fit_score, excluded.fit_score), priority = CASE WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 80 THEN 'A' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 65 THEN 'B' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 50 THEN 'C' ELSE 'D' END, updated_at = datetime('now')").bind(crypto.randomUUID(),text(project.id,100),jobId,lead.company_name,normalizeCompany(lead.company_name),lead.country||null,lead.website,text(project.category,240)||null,lead.buyerSignal?'public buyer signal':'prospect',lead.description,lead.source_url,jsonText({...lead.evidence,diagnostics}),'公开联系页',lead.email,lead.phone||null,lead.score,priorityOf(lead.score),dedupe));}await env.DB.batch(statements);return{count:valid.length,...diagnostics};}
+function localizedSearchQueries(primary: string, countries: string[]): string[] {
+  const locales: Record<string, { country: string; terms: string }> = {
+    germany: { country: 'Deutschland', terms: 'Importeur OR Großhändler OR Einkauf OR Vertriebspartner' },
+    france: { country: 'France', terms: 'importateur OR distributeur OR acheteur OR grossiste' },
+    spain: { country: 'España', terms: 'importador OR distribuidor OR comprador OR mayorista' },
+    italy: { country: 'Italia', terms: 'importatore OR distributore OR acquirente OR grossista' },
+    netherlands: { country: 'Nederland', terms: 'importeur OR groothandel OR inkoper OR distributeur' },
+    poland: { country: 'Polska', terms: 'importer OR hurtownik OR kupiec OR dystrybutor' },
+    turkey: { country: 'Türkiye', terms: 'ithalatçı OR toptancı OR satın alma OR distribütör' },
+    brazil: { country: 'Brasil', terms: 'importador OR distribuidor OR comprador OR atacadista' },
+    mexico: { country: 'México', terms: 'importador OR distribuidor OR comprador OR mayorista' },
+    japan: { country: '日本', terms: '輸入商社 OR 卸売 OR 購買 OR 販売代理店' },
+    'south korea': { country: '대한민국', terms: '수입업체 OR 도매상 OR 구매 OR 유통업체' },
+    korea: { country: '대한민국', terms: '수입업체 OR 도매상 OR 구매 OR 유통업체' },
+    vietnam: { country: 'Việt Nam', terms: 'nhà nhập khẩu OR nhà phân phối OR người mua OR bán buôn' },
+    indonesia: { country: 'Indonesia', terms: 'importir OR distributor OR pembeli OR grosir' },
+    russia: { country: 'Россия', terms: 'импортёр OR дистрибьютор OR закупщик OR оптовик' },
+    'saudi arabia': { country: 'السعودية', terms: 'مستورد OR موزع OR مشتري OR تجارة الجملة' },
+    'united arab emirates': { country: 'الإمارات', terms: 'مستورد OR موزع OR مشتري OR تجارة الجملة' },
+  };
+  const first = countries[0] || '';
+  const locale = locales[first.toLowerCase()];
+  const queries: string[] = [];
+  if (locale) {
+    queries.push(`"${primary}" (${locale.terms}) "${locale.country}" -dictionary -wikipedia`);
+  }
+  queries.push(first
+    ? `"${primary}" (importer OR distributor OR buyer OR procurement) "${first}" -dictionary -wikipedia`
+    : `"${primary}" (importer OR distributor OR buyer OR procurement) -dictionary -wikipedia`);
+  return queries;
+}
+
+function searchMarket(country: string): { country: string; language: string } {
+  const key = country.toLowerCase();
+  const markets: Record<string, [string, string]> = {
+    germany: ['de', 'de'], france: ['fr', 'fr'], spain: ['es', 'es'],
+    italy: ['it', 'it'], netherlands: ['nl', 'nl'], poland: ['pl', 'pl'],
+    turkey: ['tr', 'tr'], brazil: ['br', 'pt'], mexico: ['mx', 'es'],
+    japan: ['jp', 'ja'], 'south korea': ['kr', 'ko'], korea: ['kr', 'ko'],
+    vietnam: ['vn', 'vi'], indonesia: ['id', 'id'], russia: ['ru', 'ru'],
+    'saudi arabia': ['sa', 'ar'], 'united arab emirates': ['ae', 'ar'],
+    'united states': ['us', 'en'], 'united kingdom': ['uk', 'en'],
+  };
+  const market = markets[key] || ['us', 'en'];
+  return { country: market[0], language: market[1] };
+}
+
+async function runFreeWebDiscovery(env,project,jobId,maxResults){const diagnostics={queries:0,serp_queries:0,search_results:0,jina_fallbacks:0,unique_domains:0,fetched_pages:0,rejected:0,errors:[]};if(env.DISABLE_PUBLIC_WEB==='1')return{count:0,...diagnostics};const product=text(project.category,180)||text(project.name,180);if(!product)return{count:0,...diagnostics};const keywordList=text(project.keywords,600).split(/[,，;；]+/).map((x)=>x.trim()).filter(Boolean).slice(0,6);const englishKeywords=keywordList.filter((x)=>/[a-z]{3,}/i.test(x)).slice(0,3);const englishFromProduct=(product.match(/[A-Za-z][A-Za-z0-9+./-]*/g)||[]).join(' ');const primary=(englishKeywords.join(' ')||englishFromProduct||product).slice(0,180);const countries=text(project.target_countries,400).split(/[,，;；]+/).map((x)=>x.trim()).filter((x)=>x&&!/(全球|worldwide|global|any)/i.test(x)).slice(0,2);const queryList=localizedSearchQueries(primary,countries);const searchResults=[];for(const query of queryList.slice(0,2)){diagnostics.queries++;let parsed=await serpSearch(env,query,searchMarket(countries[0]||''),diagnostics);if(parsed.length)diagnostics.serp_queries++;if(parsed.length===0){const url='https://www.bing.com/search?format=rss&q='+encodeURIComponent(query);let xml=await fetchPublicText(url,180000);parsed=xml?parseBingResults(xml):[];}if(parsed.length===0){const jinaUrl='https://r.jina.ai/http://www.bing.com/search?q='+encodeURIComponent(query);const markdown=await fetchPublicText(jinaUrl,220000);const fallback=markdown?parseJinaBingResults(markdown):[];if(fallback.length){parsed=fallback;diagnostics.jina_fallbacks++;}}diagnostics.search_results+=parsed.length;searchResults.push(...parsed.slice(0,10).map((r,index)=>({...r,query,rank:index+1,country:countries[0]||''})));}const excludedDomains=/(bing\.com|microsoft\.com|linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|dictionary\.cambridge\.org|merriam-webster\.com|answers\.com|weblio\.jp|baike\.baidu\.com|dictionary\.com|britannica\.com|reddit\.com|alibaba\.com|made-in-china\.com|europages\.|tradeindia\.com|go4worldbusiness\.com|amazon\.)/i;const unique=[];const seen=new Set();for(const result of searchResults.sort((a,b)=>a.rank-b.rank)){const domain=websiteDomain(result.url);if(!domain||excludedDomains.test(domain)||seen.has(domain))continue;seen.add(domain);unique.push({...result,domain});if(unique.length>=Math.min(Math.max(maxResults||8,3),8))break;}diagnostics.unique_domains=unique.length;const terms=[...new Set((primary.toLowerCase().match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g)||[]).filter((x)=>!['and','the','for','with','company','product','supplier','manufacturer'].includes(x)))].slice(0,15);const leads=await Promise.all(unique.map(async(result)=>{const root='https://'+result.domain+'/';let html=await fetchPublicText(root,240000);if(!html)html=await fetchPublicText(result.url,240000);if(html)diagnostics.fetched_pages++;let info=extractPublicPageInfo(html,html?root:result.url);if(!info.emails.length&&info.contactLinks.length){const extras=await Promise.all(info.contactLinks.map((u)=>fetchPublicText(u,180000)));const merged=extras.join(' ');if(merged){diagnostics.fetched_pages+=extras.filter(Boolean).length;info=extractPublicPageInfo(html+' '+merged,root);}}const hay=[result.title,result.snippet,info.title,info.siteName,info.description,info.text].join(' ').toLowerCase();const matched=terms.filter((term)=>hay.includes(term));const buyerSignal=/(importer|import|distributor|wholesale|procurement|purchasing|buyer|retailer|brand owner|oem)/i.test(hay);if(!matched.length){diagnostics.rejected++;return null;}const score=Math.min(100,20+Math.min(32,matched.length*8)+(buyerSignal?15:0)+(info.emails.length?15:0)+(info.phones.length?8:0)+(info.contactLinks.length?5:0)+(result.country?5:0));if(score<50){diagnostics.rejected++;return null;}const cleanTitle=(info.siteName||result.title||result.domain).split(/[|–—:]/)[0].replace(/\b(contact|home|official site)\b/ig,'').trim();return{company_name:cleanTitle.slice(0,240)||result.domain,country:result.country||'',website:root,source_url:result.url,description:(info.description||result.snippet||info.text).slice(0,3000),email:info.emails[0]||null,phone:info.phones[0]||null,linkedin_url:info.linkedinUrls[0]||null,score,matched,buyerSignal,evidence:{search_title:result.title,search_snippet:result.snippet,search_rank:result.rank,query:result.query,matched_terms:matched,official_page:(info.description||info.text).slice(0,500),emails:info.emails,phones:info.phones,linkedin_urls:info.linkedinUrls,contact_urls:info.contactLinks}};}));const valid=leads.filter(Boolean);if(!valid.length)return{count:0,...diagnostics};const statements=[];for(const lead of valid){const dedupe=websiteDomain(lead.website)||normalizeCompany(lead.company_name);statements.push(env.DB.prepare("INSERT INTO lead_candidates (id, project_id, job_id, company_name, normalized_name, country, website, industry, company_type, description, source, source_url, evidence_json, contact_name, contact_title, email, phone, linkedin_url, fit_score, priority, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'free_web', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(project_id, dedupe_key) DO UPDATE SET job_id = CASE WHEN lead_candidates.status IN ('imported','contacted') THEN lead_candidates.job_id ELSE excluded.job_id END, company_name = excluded.company_name, country = COALESCE(NULLIF(excluded.country, ''), lead_candidates.country), website = COALESCE(NULLIF(excluded.website, ''), lead_candidates.website), industry = COALESCE(NULLIF(excluded.industry, ''), lead_candidates.industry), description = COALESCE(NULLIF(excluded.description, ''), lead_candidates.description), evidence_json = CASE WHEN lead_candidates.source IN ('revor','customs_dataset') THEN lead_candidates.evidence_json ELSE excluded.evidence_json END, email = COALESCE(NULLIF(lead_candidates.email, ''), excluded.email), phone = COALESCE(NULLIF(lead_candidates.phone, ''), excluded.phone), linkedin_url = COALESCE(NULLIF(lead_candidates.linkedin_url, ''), excluded.linkedin_url), fit_score = MAX(lead_candidates.fit_score, excluded.fit_score), priority = CASE WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 80 THEN 'A' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 65 THEN 'B' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 50 THEN 'C' ELSE 'D' END, updated_at = datetime('now')").bind(crypto.randomUUID(),text(project.id,100),jobId,lead.company_name,normalizeCompany(lead.company_name),lead.country||null,lead.website,text(project.category,240)||null,lead.buyerSignal?'public buyer signal':'prospect',lead.description,lead.source_url,jsonText({...lead.evidence,diagnostics}),'公开联系页',lead.email,lead.phone||null,lead.linkedin_url,lead.score,priorityOf(lead.score),dedupe));}await env.DB.batch(statements);return{count:valid.length,...diagnostics};}
 
 async function syncDiscoveryJob(env: AgentEnv, jobId: string, force = false): Promise<void> {
   const job = await env.DB.prepare('SELECT * FROM agent_jobs WHERE id = ?')
@@ -702,6 +856,49 @@ async function createManualCandidate(request: Request, env: AgentEnv): Promise<R
   ).bind(projectId, dedupe).first() }, 201);
 }
 
+async function updateCandidate(request: Request, env: AgentEnv, id: string): Promise<Response> {
+  const body = await readJson(request);
+  const current = await env.DB.prepare('SELECT * FROM lead_candidates WHERE id = ?')
+    .bind(id).first() as Record<string, unknown> | null;
+  if (!current) return json({ error: 'Candidate not found' }, 404);
+  const allowed = [
+    'company_name', 'country', 'website', 'industry', 'company_type', 'description',
+    'contact_name', 'contact_title', 'email', 'phone', 'linkedin_url',
+  ];
+  const updates: string[] = [];
+  const params: unknown[] = [];
+  const changed: string[] = [];
+  for (const field of allowed) {
+    if (body[field] === undefined) continue;
+    let value = text(body[field], field === 'description' ? 5000 : 500);
+    if (field === 'email') {
+      value = value.toLowerCase();
+      if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+        return json({ error: '邮箱格式不正确' }, 400);
+      }
+    }
+    updates.push(`${field} = ?`);
+    params.push(value || null);
+    changed.push(field);
+  }
+  if (!updates.length) return json({ error: 'No editable fields supplied' }, 400);
+  let manual: Record<string, unknown> = {};
+  try {
+    manual = JSON.parse(text(current.manual_fields_json, 20000) || '{}') as Record<string, unknown>;
+  } catch {
+    manual = {};
+  }
+  manual.fields = changed;
+  manual.updated_at = new Date().toISOString();
+  manual.source = 'human';
+  updates.push('manual_fields_json = ?', `updated_at = datetime('now')`);
+  params.push(jsonText(manual), id);
+  await env.DB.prepare(`UPDATE lead_candidates SET ${updates.join(', ')} WHERE id = ?`)
+    .bind(...params).run();
+  return json({ data: await env.DB.prepare('SELECT * FROM lead_candidates WHERE id = ?')
+    .bind(id).first(), updated_fields: changed });
+}
+
 async function reviewCandidate(request: Request, env: AgentEnv, id: string): Promise<Response> {
   const body = await readJson(request);
   const decision = text(body.decision, 20);
@@ -728,19 +925,20 @@ async function enrichCandidate(env: AgentEnv, id: string): Promise<Response> {
       const extraPages = await Promise.all(info.contactLinks.map((u) => fetchPublicText(u, 180000)));
       if (extraPages.join(' ')) info = extractPublicPageInfo(html + ' ' + extraPages.join(' '), root);
     }
-    const hasContact = info.emails.length > 0 || info.phones.length > 0;
+    const hasContact = info.emails.length > 0 || info.phones.length > 0 || info.linkedinUrls.length > 0;
     await env.DB.prepare(
       `UPDATE lead_candidates
        SET email = COALESCE(NULLIF(?, ''), email),
            phone = COALESCE(NULLIF(?, ''), phone),
+           linkedin_url = COALESCE(NULLIF(?, ''), linkedin_url),
            contact_title = CASE WHEN ? = 1 THEN COALESCE(contact_title, '公开联系页') ELSE contact_title END,
            enrichment_status = ?, research_json = ?, enriched_at = datetime('now'),
            enrichment_error = NULL, updated_at = datetime('now')
        WHERE id = ?`
     ).bind(
-      info.emails[0] || '', info.phones[0] || '', hasContact ? 1 : 0,
+      info.emails[0] || '', info.phones[0] || '', info.linkedinUrls?.[0] || '', hasContact ? 1 : 0,
       hasContact ? 'completed' : 'no_result',
-      jsonText({ source: 'free_web', website: root, description: info.description, emails: info.emails, phones: info.phones, contact_urls: info.contactLinks }),
+      jsonText({ source: 'free_web', website: root, description: info.description, emails: info.emails, phones: info.phones, linkedin_urls: info.linkedinUrls, contact_urls: info.contactLinks }),
       id
     ).run();
     return json({ status: hasContact ? 'completed' : 'no_result', source: 'free_web', emails: info.emails, phones: info.phones });
@@ -941,29 +1139,183 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || 'there';
 }
 
+type DraftPersonalization = {
+  variant: number;
+  company: string;
+  country: string;
+  industry: string;
+  role: string;
+  product: string;
+  evidence: string[];
+};
+
 function draftCopy(
   project: Record<string, unknown>,
   candidate: Record<string, unknown>,
   language: string,
-): { subject: string; body: string } {
+): { subject: string; body: string; personalization: DraftPersonalization } {
   const product = text(project.category || project.name, 180);
   const country = text(candidate.country, 100);
   const industry = text(candidate.industry, 160);
   const contact = text(candidate.contact_name, 160);
+  const company = text(candidate.company_name, 160);
+  const role = text(candidate.contact_title, 160);
   const sender = text(project.sender_name, 100) || 'Mint Sales Team';
   const senderCompany = text(project.sender_company, 160) || text(project.name, 160);
   const value = text(project.value_proposition, 1200)
     || `We can support ${product} requirements with specification matching, samples and delivery planning.`;
+  let evidence: Record<string, unknown> = {};
+  try {
+    evidence = JSON.parse(text(candidate.evidence_json, 30000) || '{}') as Record<string, unknown>;
+  } catch {
+    evidence = {};
+  }
+  const evidenceLines = [
+    text(evidence.import_activity, 240) && `import activity: ${text(evidence.import_activity, 240)}`,
+    text(evidence.product_category, 240) && `current product scope: ${text(evidence.product_category, 240)}`,
+    text(evidence.origin_countries, 240) && `existing sourcing: ${text(evidence.origin_countries, 240)}`,
+    text(evidence.last_shipment_date, 80) && `latest shipment: ${text(evidence.last_shipment_date, 80)}`,
+  ].filter(Boolean) as string[];
+  const fingerprint = [...company].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const variant = fingerprint % 3;
+  const evidenceText = evidenceLines.length
+    ? evidenceLines.slice(0, 2).join('; ')
+    : text(candidate.description, 260);
+  const personalization: DraftPersonalization = {
+    variant,
+    company,
+    country,
+    industry,
+    role,
+    product,
+    evidence: evidenceLines.slice(0, 4),
+  };
   if (language === 'zh') {
+    const hook = evidenceText
+      ? `公开资料显示，贵公司目前涉及${industry || product}，${evidenceText}。`
+      : `我们了解到贵公司在${country ? `${country}的` : ''}${industry || '相关'}领域开展业务。`;
+    const subjects = [
+      `关于 ${product} 合作的初步沟通`,
+      `${company} 的 ${product} 供应方案`,
+      `想和您确认 ${product} 的采购需求`,
+    ];
     return {
-      subject: `关于 ${product} 合作的初步沟通`,
-      body: `${contact || '您好'}：\n\n我们关注到贵公司在${country ? `${country}的` : ''}${industry || '相关'}业务。\n\n我们目前提供 ${product} 的产品与供应支持。${value}\n\n如果您方便，我可以根据您的规格、目标数量和交付市场，整理一份针对性的产品与报价建议。请问目前哪类规格最适合你们？\n\n顺祝商祺\n${sender}\n${senderCompany}`,
+      subject: subjects[variant],
+      body: `${contact || '您好'}：\n\n${hook}\n\n我们目前提供 ${product} 的产品与供应支持。${value}\n\n${role ? `考虑到您负责${role}相关工作，` : ''}如果您方便，我可以根据您的规格、目标数量和交付市场，整理一份针对性的产品与报价建议。请问目前哪类规格最适合你们？\n\n顺祝商祺\n${sender}\n${senderCompany}`,
+      personalization,
     };
   }
+  const opening = evidenceText
+    ? `Public information indicates that ${company} works with ${industry || product}. I also noticed ${evidenceText}.`
+    : `I came across ${company} while researching ${industry || 'relevant'} companies${country ? ` in ${country}` : ''}.`;
+  const subjects = [
+    `A quick idea for ${product} at ${company}`,
+    `Question about ${company}'s ${product} requirements`,
+    `${product} supply for ${company}`,
+  ];
   return {
-    subject: `A quick idea for ${product} at ${text(candidate.company_name, 120)}`,
-    body: `Hi ${firstName(contact)},\n\nI’m ${sender} from ${senderCompany}. I came across ${text(candidate.company_name, 160)} while researching ${industry || 'relevant'} companies${country ? ` in ${country}` : ''}.\n\n${value}\n\nIf ${product} is relevant, I can send a tailored specification and quote based on your target volume and delivery market. What format or quantity are you currently considering?\n\nBest regards,\n${sender}\n${senderCompany}`,
+    subject: subjects[variant],
+    body: `Hi ${firstName(contact)},\n\nI’m ${sender} from ${senderCompany}. ${opening}\n\n${value}\n\n${role ? `As ${role}, y` : 'Y'}ou may be evaluating the right specification, quantity and delivery model. I can send a tailored ${product} proposal for your target market. What format or quantity are you currently considering?\n\nBest regards,\n${sender}\n${senderCompany}`,
+    personalization,
   };
+}
+
+function normalizeWhatsAppNumber(phone: string): string {
+  let digits = phone.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  return digits.length >= 8 && digits.length <= 15 ? digits : '';
+}
+
+function whatsappCopy(
+  project: Record<string, unknown>,
+  candidate: Record<string, unknown>,
+  language: string,
+): string {
+  const product = text(project.category || project.name, 180);
+  const company = text(candidate.company_name, 160);
+  const contact = firstName(text(candidate.contact_name, 160));
+  const sender = text(project.sender_name, 100) || 'Mint Sales Team';
+  const senderCompany = text(project.sender_company, 160) || text(project.name, 160);
+  const value = text(project.value_proposition, 500);
+  if (language === 'zh') {
+    return `${contact === 'there' ? '您好' : contact + '，您好'}，我是 ${senderCompany} 的 ${sender}。我们关注到 ${company} 的 ${product} 业务，希望确认一下目前的采购规格、数量和目标市场。${value ? `\n\n${value}` : ''}\n\n如果方便，我可以整理一份针对性的产品与报价建议。`;
+  }
+  return `Hi ${contact === 'there' ? 'there' : contact}, this is ${sender} from ${senderCompany}. I’m reaching out regarding ${company}’s ${product} requirements. Could you share the specification, target quantity and delivery market you are considering?${value ? `\n\n${value}` : ''}\n\nI can prepare a tailored specification and quotation for you.`;
+}
+
+async function prepareWhatsApp(env: AgentEnv, candidateId: string): Promise<Response> {
+  const candidate = await env.DB.prepare(
+    `SELECT c.*, p.name AS project_name, p.category, p.value_proposition,
+            p.sender_name, p.sender_company, p.language AS project_language
+     FROM lead_candidates c JOIN product_projects p ON p.id = c.project_id
+     WHERE c.id = ?`
+  ).bind(candidateId).first() as Record<string, unknown> | null;
+  if (!candidate) return json({ error: 'Candidate not found' }, 404);
+  if (!candidate.imported_account_id || !candidate.imported_contact_id) {
+    return json({ error: '请先把候选线索导入客户池' }, 409);
+  }
+  const number = normalizeWhatsAppNumber(text(candidate.phone, 80));
+  if (!number) return json({ error: '该候选没有可用的国际电话号码' }, 409);
+  const language = candidate.project_language === 'zh' ? 'zh' : 'en';
+  const message = whatsappCopy(candidate, candidate, language);
+  let draft = await env.DB.prepare(
+    `SELECT * FROM outreach_drafts
+     WHERE candidate_id = ? AND channel = 'whatsapp' AND status = 'draft'
+     ORDER BY created_at DESC LIMIT 1`
+  ).bind(candidateId).first() as Record<string, unknown> | null;
+  if (!draft) {
+    const id = crypto.randomUUID();
+    const subject = `WhatsApp - ${text(candidate.company_name, 160)}`;
+    await env.DB.prepare(
+      `INSERT INTO outreach_drafts
+        (id, project_id, candidate_id, account_id, contact_id, channel, language,
+         subject, body, personalization_json, status)
+       VALUES (?, ?, ?, ?, ?, 'whatsapp', ?, ?, ?, ?, 'draft')`
+    ).bind(
+      id, candidate.project_id, candidateId, candidate.imported_account_id,
+      candidate.imported_contact_id, language, subject, message,
+      jsonText({
+        source: 'evidence_based_whatsapp',
+        company: candidate.company_name,
+        contact: candidate.contact_name,
+        product: candidate.category || candidate.project_name,
+      })
+    ).run();
+    draft = await env.DB.prepare('SELECT * FROM outreach_drafts WHERE id = ?').bind(id).first() as Record<string, unknown>;
+  }
+  await env.DB.prepare(
+    `INSERT INTO activities
+      (id, account_id, contact_id, type, subject, body, direction, metadata)
+     VALUES (?, ?, ?, 'whatsapp_opened', ?, ?, 'out', ?)`
+  ).bind(
+    crypto.randomUUID(), candidate.imported_account_id, candidate.imported_contact_id,
+    `WhatsApp outreach prepared for ${text(candidate.company_name, 160)}`,
+    message,
+    jsonText({ draft_id: draft.id, channel: 'whatsapp', delivery_confirmation: 'manual' })
+  ).run();
+  return json({
+    draft,
+    whatsapp_url: `https://wa.me/${number}?text=${encodeURIComponent(text(draft.body, 4000))}`,
+    note: '打开 WhatsApp 后需人工确认并发送；系统只记录已准备和已打开。',
+  });
+}
+
+async function candidateLinkedInLinks(env: AgentEnv, candidateId: string): Promise<Response> {
+  const candidate = await env.DB.prepare(
+    `SELECT c.company_name, c.contact_name, c.contact_title, c.linkedin_url,
+            p.name AS project_name, p.category
+     FROM lead_candidates c JOIN product_projects p ON p.id = c.project_id
+     WHERE c.id = ?`
+  ).bind(candidateId).first() as Record<string, unknown> | null;
+  if (!candidate) return json({ error: 'Candidate not found' }, 404);
+  const company = text(candidate.company_name, 160);
+  const person = text(candidate.contact_name, 160);
+  return json({
+    verified_profile: text(candidate.linkedin_url, 500) || null,
+    company_search: `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(company)}`,
+    people_search: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent([person, company, candidate.contact_title].filter(Boolean).join(' '))}`,
+    note: 'LinkedIn 需登录后人工核验。系统不会自动抓取或伪装登录。',
+  });
 }
 
 async function createDraft(request: Request, env: AgentEnv, candidateId: string): Promise<Response> {
@@ -989,11 +1341,12 @@ async function createDraft(request: Request, env: AgentEnv, candidateId: string)
   await env.DB.prepare(
     `INSERT INTO outreach_drafts
       (id, project_id, candidate_id, account_id, contact_id, channel, language,
-       subject, body, status)
-     VALUES (?, ?, ?, ?, ?, 'email', ?, ?, ?, 'draft')`
+       subject, body, personalization_json, status)
+     VALUES (?, ?, ?, ?, ?, 'email', ?, ?, ?, ?, 'draft')`
   ).bind(
     id, candidate.project_id, candidateId, candidate.imported_account_id,
-    candidate.imported_contact_id, language, subject, draftBody
+    candidate.imported_contact_id, language, subject, draftBody,
+    jsonText(generated.personalization)
   ).run();
   const saved = await env.DB.prepare(
     `SELECT d.*, c.company_name, c.contact_name, c.email
@@ -1065,6 +1418,7 @@ async function sendDraft(request: Request, env: AgentEnv, id: string): Promise<R
      WHERE d.id = ?`
   ).bind(id).first() as Record<string, unknown> | null;
   if (!draft) return json({ error: 'Draft not found' }, 404);
+  if (draft.channel !== 'email') return json({ error: 'Only email drafts can be sent through this endpoint' }, 409);
   if (draft.status === 'sent') return json({ error: 'Draft already sent' }, 409);
   const recipient = text(draft.candidate_email, 240).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(recipient)) {
@@ -1270,6 +1624,8 @@ export async function handleAgentRoute(
 
   if (path === '/api/agent/candidates' && method === 'GET') return listCandidates(env, url);
   if (path === '/api/agent/candidates' && method === 'POST') return createManualCandidate(request, env);
+  const candidateEditMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)$/);
+  if (candidateEditMatch && method === 'PUT') return updateCandidate(request, env, candidateEditMatch[1]);
   const reviewMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)\/review$/);
   if (reviewMatch && method === 'POST') return reviewCandidate(request, env, reviewMatch[1]);
   const enrichMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)\/enrich$/);
@@ -1278,6 +1634,10 @@ export async function handleAgentRoute(
   if (promoteMatch && method === 'POST') return promoteCandidate(env, promoteMatch[1]);
   const draftMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)\/draft$/);
   if (draftMatch && method === 'POST') return createDraft(request, env, draftMatch[1]);
+  const whatsappMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)\/whatsapp$/);
+  if (whatsappMatch && method === 'POST') return prepareWhatsApp(env, whatsappMatch[1]);
+  const linkedinMatch = path.match(/^\/api\/agent\/candidates\/([\w-]+)\/linkedin-links$/);
+  if (linkedinMatch && method === 'GET') return candidateLinkedInLinks(env, linkedinMatch[1]);
 
   if (path === '/api/agent/drafts' && method === 'GET') return listDrafts(env, url);
   const draftIdMatch = path.match(/^\/api\/agent\/drafts\/([\w-]+)$/);

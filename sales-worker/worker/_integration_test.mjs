@@ -377,11 +377,18 @@ let agentDraftId = null;
     project_id: agentProjectId, company_name: 'Agent Buyer GmbH', country: 'Germany',
     website: 'https://agent-buyer.example', industry: 'Pet products',
     contact_name: 'Anna Buyer', contact_title: 'Procurement Manager',
-    email: 'anna@agent-buyer.example', fit_score: 82,
+    email: 'anna@agent-buyer.example', phone: '+49 123 456 7890', fit_score: 82,
   }, AUTH);
   check('手工加入候选 HTTP 201', manual.status === 201, '(' + manual.status + ')');
   agentCandidateId = manual.data?.data?.id;
   check('候选自动分级 A', manual.data?.data?.priority === 'A', '(' + manual.data?.data?.priority + ')');
+  const editedCandidate = await call('PUT', '/api/sales/agent/candidates/' + agentCandidateId, {
+    industry: 'Pet products importer',
+    contact_title: 'Head of Procurement',
+    linkedin_url: 'https://www.linkedin.com/in/anna-buyer',
+  }, AUTH);
+  check('人工补充候选信息成功', editedCandidate.status === 200 && editedCandidate.data?.data?.contact_title === 'Head of Procurement', '(' + editedCandidate.status + ')');
+  check('人工补充记录来源', (editedCandidate.data?.data?.manual_fields_json || '').includes('"source":"human"'), '');
   const approved = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/review', { decision: 'approved' }, AUTH);
   check('候选审核通过', approved.status === 200 && approved.data?.status === 'approved', '(' + approved.data?.status + ')');
   const promoted = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/promote', {}, AUTH);
@@ -391,6 +398,12 @@ let agentDraftId = null;
   check('生成开发信草稿 HTTP 201', draft.status === 201, '(' + draft.status + ')');
   agentDraftId = draft.data?.data?.id;
   check('草稿包含公司/收件人回显', draft.data?.data?.company_name === 'Agent Buyer GmbH' && draft.data?.data?.email === 'anna@agent-buyer.example', '');
+  check('邮件草稿包含个性化依据', (draft.data?.data?.personalization_json || '').includes('Head of Procurement'), '');
+  const linkedin = await call('GET', '/api/sales/agent/candidates/' + agentCandidateId + '/linkedin-links', null, AUTH);
+  check('LinkedIn 核验链接可用', linkedin.status === 200 && (linkedin.data?.verified_profile || linkedin.data?.people_search), '');
+  const whatsapp = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/whatsapp', {}, AUTH);
+  check('WhatsApp 个性化触达可用', whatsapp.status === 200 && (whatsapp.data?.whatsapp_url || '').startsWith('https://wa.me/491234567890'), '(' + whatsapp.status + ')');
+  check('WhatsApp 草稿进入统一触达记录', whatsapp.data?.draft?.channel === 'whatsapp', '(' + whatsapp.data?.draft?.channel + ')');
   const realFetch = globalThis.fetch;
   let agentSentTo = null;
   globalThis.fetch = async (url, opts) => {
@@ -437,10 +450,21 @@ console.log('=== 19c. 免费公开搜索与官网抓取 ===');
     keywords: 'packaging machine, packaging equipment', target_countries: 'France',
     buyer_types: 'importer, distributor, buyer', exclusions: 'manufacturer', language: 'en',
   }, AUTH);
-  const webEnv = { ...env, REVOR_API_KEY: undefined, DISABLE_PUBLIC_WEB: undefined };
+  const webEnv = {
+    ...env,
+    REVOR_API_KEY: undefined,
+    DISABLE_PUBLIC_WEB: undefined,
+    SERP_PROVIDER: 'serper',
+    SERP_API_KEY: 'test-serp-key',
+  };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     const u = String(url);
+    if (u.includes('google.serper.dev/search')) {
+      return new Response(JSON.stringify({
+        organic: [{ title: 'SERP Packaging Buyer France', link: 'https://serp-packaging.example', snippet: 'Importer and distributor of packaging machinery in France contact sales.' }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (u.includes('bing.com/search?format=rss')) {
       const xml = '<?xml version="1.0"?><rss><channel><item><title>PackagingBuyer SAS - packaging machines</title><link>https://www.packagingbuyer.example/about</link><description>Importer and distributor of industrial packaging machines in France.</description></item></channel></rss>';
       return new Response(xml, { status: 200, headers: { 'content-type': 'application/rss+xml' } });
@@ -452,6 +476,12 @@ console.log('=== 19c. 免费公开搜索与官网抓取 ===');
     if (u === 'https://www.packagingbuyer.example/contact' || u === 'https://packagingbuyer.example/contact') {
       return new Response('<html><body>Contact buyer@packagingbuyer.example</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
     }
+    if (u === 'https://serp-packaging.example/') {
+      return new Response('<html><head><title>SERP Packaging Buyer</title><meta property="og:site_name" content="SERP Packaging Buyer SAS"><meta name="description" content="Importer and distributor of packaging machinery in France"></head><body><a href="/contact">Contact</a><a href="https://www.linkedin.com/company/serp-packaging">LinkedIn</a> sales@serp-packaging.example +33 1 98 76 54 32</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    if (u === 'https://serp-packaging.example/contact') {
+      return new Response('<html><body>sales@serp-packaging.example</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    }
     return realFetch(url, opts);
   };
   const req = new Request(BASE + '/api/sales/agent/jobs', { method: 'POST', headers: AUTH, body: JSON.stringify({ project_id: webProject.data.id, count: 5 }) });
@@ -459,9 +489,12 @@ console.log('=== 19c. 免费公开搜索与官网抓取 ===');
   const body = await res.json();
   check('免费公开搜索任务完成', res.status === 202 && body.data?.status === 'completed', '(' + body.data?.status + '/' + (body.data?.error || '') + ')');
   check('免费任务 provider=free-web', body.data?.provider === 'free-web', '(' + body.data?.provider + ')');
+  check('第三方 SERP 已被调用', (body.data?.result_json || '').includes('"serp_queries":2'), '');
   const webCandidate = db.prepare("SELECT * FROM lead_candidates WHERE project_id=? AND source='free_web'").get(webProject.data.id);
   check('公开搜索企业进入候选池', !!webCandidate, '(' + webCandidate?.company_name + ')');
-  check('官网公开邮箱已提取', webCandidate?.email === 'buyer@packagingbuyer.example', '(' + webCandidate?.email + ')');
+  check('第三方 SERP 结果进入候选池', !!db.prepare("SELECT id FROM lead_candidates WHERE project_id=? AND company_name='SERP Packaging Buyer SAS'").get(webProject.data.id), '');
+  check('官网公开邮箱已提取', webCandidate?.email === 'sales@serp-packaging.example', '(' + webCandidate?.email + ')');
+  check('官网 LinkedIn 链接已提取', webCandidate?.linkedin_url === 'https://www.linkedin.com/company/serp-packaging', '(' + webCandidate?.linkedin_url + ')');
   if (webCandidate) {
     const enrichReq = new Request(BASE + '/api/sales/agent/candidates/' + webCandidate.id + '/enrich', { method: 'POST', headers: AUTH, body: '{}' });
     const enrichRaw = await worker.fetch(enrichReq, webEnv);
