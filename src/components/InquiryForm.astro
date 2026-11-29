@@ -145,38 +145,70 @@ const key = CONTACT.web3formsKey;
       if (!name) { status.className = 'form-status err'; status.textContent = labels.nameRequired; (form.querySelector('#name') as HTMLInputElement).focus(); return; }
       if (!emailOk) { status.className = 'form-status err'; status.textContent = labels.emailInvalid; (form.querySelector('#email') as HTMLInputElement).focus(); return; }
 
-      if (!key || key === 'YOUR_WEB3FORMS_ACCESS_KEY') {
-        status.className = 'form-status err';
-        status.textContent = 'Form not activated yet. Please set the Web3Forms access key.';
-        return;
-      }
-
       const submitText = btn.textContent || 'Submit';
       const sendingText = (form as HTMLElement).dataset.sending || '…';
       btn.disabled = true;
       btn.textContent = sendingText;
 
       const fd = new FormData(form);
-      const data: Record<string, unknown> = { access_key: key, from_name: name, subject: `New inquiry from ${name}` };
-      fd.forEach((v, k) => { if (k !== 'botcheck' || (v as boolean)) data[k] = v; });
       // 蜜罐：被勾选则视为机器人，静默丢弃
       if ((form.querySelector('.hidden-botcheck') as HTMLInputElement)?.checked) { btn.disabled = false; btn.textContent = submitText; return; }
 
+      const data: Record<string, string> = {};
+      fd.forEach((value, field) => {
+        if (field !== 'botcheck') data[field] = String(value || '');
+      });
+      const selectedProduct = (form.querySelector('#product') as HTMLSelectElement | null)
+        ?.selectedOptions[0] as HTMLOptionElement | undefined;
+      data.product_slug = selectedProduct?.dataset.slug || '';
+      data.request_id = window.crypto?.randomUUID?.() || `inquiry-${Date.now()}`;
+      const attribution =
+        (window as typeof window & {
+          MintAttribution?: { getPayload: () => Record<string, unknown> };
+        }).MintAttribution?.getPayload() || {
+          page_path: window.location.pathname,
+          locale: document.documentElement.lang || '',
+          product_slug: data.product_slug,
+          source: 'website',
+        };
+
       try {
-        const res = await fetch('https://api.web3forms.com/submit', {
+        const res = await fetch('/api/sales/webhooks/inquiry', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(data),
+          body: JSON.stringify({ ...data, attribution }),
         });
-        const json = await res.json();
-        if (json.success) {
-          status.className = 'form-status ok';
-          status.textContent = (form as HTMLElement).dataset.success || 'Sent!';
-          form.reset();
-        } else {
-          throw new Error(json.message || 'fail');
+        if (!res.ok) {
+          const result = await res.json().catch(() => ({}));
+          throw new Error(result.error || `HTTP ${res.status}`);
         }
+        status.className = 'form-status ok';
+        status.textContent = (form as HTMLElement).dataset.success || 'Sent!';
+        form.reset();
       } catch (err) {
+        // 保留旧的邮箱通知作为容灾；正常情况下只走工作台，避免重复记录。
+        if (key && key !== 'YOUR_WEB3FORMS_ACCESS_KEY') {
+          try {
+            const fallback = await fetch('https://api.web3forms.com/submit', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify({
+                ...data,
+                access_key: key,
+                from_name: name,
+                subject: `New inquiry from ${name}`,
+                source: (attribution as Record<string, unknown>).source,
+                page_url: window.location.href,
+              }),
+            });
+            const result = await fallback.json();
+            if (!result.success) throw new Error(result.message || 'fallback failed');
+            status.className = 'form-status ok';
+            status.textContent = (form as HTMLElement).dataset.success || 'Sent!';
+            form.reset();
+            return;
+          } catch {}
+        }
         status.className = 'form-status err';
         status.textContent = (form as HTMLElement).dataset.error || 'Failed.';
       } finally {
