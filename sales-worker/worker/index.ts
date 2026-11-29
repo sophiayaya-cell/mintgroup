@@ -69,6 +69,7 @@ import {
   processSendByEnrollment,
   type OutreachEnv,
 } from './outreach';
+import { handleAgentRoute, resumeAgentJobs, type AgentEnv } from './agent';
 
 export interface Env {
   DB: D1Database;
@@ -83,6 +84,8 @@ export interface Env {
   SALES_API_KEY?: string;
   HUNTER_API_KEY?: string;
   STARTUPHUB_BASE_URL?: string;
+  REVOR_API_KEY?: string;
+  REVOR_BASE_URL?: string;
   SEND_QUEUE?: {
     send(message: unknown): Promise<unknown>;
   };
@@ -187,7 +190,11 @@ async function authenticate(request: Request, env: Env): Promise<boolean> {
 }
 
 // --- Route handler ---
-async function handleRequest(request: Request, env: Env): Promise<Response> {
+async function handleRequest(
+  request: Request,
+  env: Env,
+  ctx?: ExecutionContext,
+): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return new Response(null, { headers: CORS });
   }
@@ -268,6 +275,16 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   if (!authed) {
     return json({ error: 'Unauthorized' }, 401);
   }
+
+  // --- AI Agent Workbench ---
+  const agentResponse = await handleAgentRoute(
+    request,
+    env as AgentEnv,
+    path,
+    method,
+    ctx,
+  );
+  if (agentResponse) return agentResponse;
 
   // --- Accounts ---
   if (path === '/api/accounts' && method === 'GET') {
@@ -1368,6 +1385,7 @@ function safetyJson(value: unknown): string {
 // --- Scheduled handler (Cron: 每小时检查并发送到期邮件序列步骤) ---
 async function handleScheduled(event: ScheduledEvent, env: Env): Promise<void> {
   await sendDueSteps(env as OutreachEnv);
+  await resumeAgentJobs(env as AgentEnv);
 }
 
 // --- Queue handler (可选: 异步批量发送) ---
@@ -1638,9 +1656,9 @@ async function handleSalesLogout(_request: Request, _env: Env): Promise<Response
 
 // --- Export ---
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     try {
-      return await handleRequest(request, env);
+      return await handleRequest(request, env, ctx);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
       return json({ error: msg }, 500);

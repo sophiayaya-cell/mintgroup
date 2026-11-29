@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 客户智能体 · Mint Sales</title>
+<style>
+:root {
+  --bg-page:#f5f5f4; --bg-sidebar:#fafaf9; --bg-card:#fff; --bg-hover:#f5f5f4; --bg-muted:#f5f5f4;
+  --text-primary:#1c1917; --text-secondary:#78716c; --text-tertiary:#a8a29e;
+  --border:#e7e5e4; --border-strong:#d6d3d1;
+  --purple:#534AB7; --purple-light:#EEEDFE;
+  --blue:#378ADD; --blue-light:#E6F1FB;
+  --teal:#1D9E75; --teal-light:#E1F5EE;
+  --amber:#EF9F27; --amber-light:#FAEEDA;
+  --coral:#D85A30; --coral-light:#FAECE7;
+  --green:#639922; --green-light:#EAF3DE;
+  --red:#E24B4A; --red-light:#FCEBEB;
+  --radius:12px; --radius-sm:7px; --shadow:0 1px 3px rgba(0,0,0,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg-page);color:var(--text-primary);font-size:14px}
+button,input,textarea,select{font:inherit}
+.app{display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;height:100vh;z-index:10}
+.sidebar-header{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.sidebar-header h1{font-size:16px;font-weight:600;color:var(--purple)}
+.sidebar-header .sub{font-size:12px;color:var(--text-tertiary);margin-top:3px}
+.nav{flex:1;padding:10px 8px;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);margin-bottom:2px;text-decoration:none}
+.nav-item:hover{background:var(--bg-hover);color:var(--text-primary)}
+.nav-item.active{background:var(--purple-light);color:var(--purple);font-weight:600}
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-tertiary);line-height:1.5}
+.main{flex:1;margin-left:220px;padding:24px 28px 40px;max-width:1600px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.page-head h2{font-size:22px;font-weight:650}
+.page-head .sub{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.btn{padding:7px 13px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-card);font-size:13px;cursor:pointer;color:var(--text-primary);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:var(--bg-hover)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--purple);color:#fff;border-color:var(--purple)}
+.btn-primary:hover{background:#463d9e}
+.btn-success{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn-danger{color:var(--red);border-color:#f1c4c2}
+.btn-sm{padding:4px 9px;font-size:12px}
+.provider{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--border);background:var(--bg-card);border-radius:var(--radius);padding:13px 16px;margin-bottom:16px}
+.provider strong{font-size:13px}
+.provider .detail{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--amber)}
+.status-dot.on{background:var(--teal)}
+.metric-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.metric{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.metric .lbl{font-size:11px;color:var(--text-secondary);margin-bottom:5px}
+.metric .val{font-size:23px;font-weight:650}
+.metric .sub{font-size:11px;color:var(--text-tertiary);margin-top:3px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.card-title{font-size:14px;font-weight:650;margin-bottom:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.muted{color:var(--text-secondary)}.tiny{font-size:12px;color:var(--text-tertiary)}
+.project-list{display:flex;flex-direction:column;gap:8px}
+.project-item{border:1px solid var(--border);border-radius:9px;padding:11px;cursor:pointer;background:#fff;transition:.15s}
+.project-item:hover,.project-item.active{border-color:var(--purple);background:var(--purple-light)}
+.project-item .name{font-weight:600;font-size:13px}
+.project-item .meta{font-size:11px;color:var(--text-secondary);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
+.command{border:1px solid #d8d4f1;background:linear-gradient(145deg,#fbfaff,#f4f2ff);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.command h3{font-size:15px;margin-bottom:4px;color:var(--purple)}
+.command p{font-size:12px;color:var(--text-secondary);line-height:1.5;margin-bottom:12px}
+.command textarea{width:100%;min-height:90px;resize:vertical;border:1px solid var(--border-strong);border-radius:8px;padding:11px 12px;background:#fff;line-height:1.55}
+.command-row{display:flex;align-items:center;gap:9px;margin-top:10px;flex-wrap:wrap}
+.command-row select{width:auto;min-width:90px}
+.strategy{font-size:11px;color:var(--text-tertiary);margin-top:9px;line-height:1.5}
+.tabs{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+.pill{padding:5px 11px;border:1px solid var(--border-strong);border-radius:15px;background:#fff;font-size:12px;cursor:pointer;color:var(--text-secondary)}
+.pill.on{background:var(--purple-light);color:var(--purple);border-color:var(--purple)}
+.job-list{display:grid;gap:8px}
+.job{border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.job .name{font-size:12px;font-weight:600}
+.job .meta{font-size:11px;color:var(--text-tertiary);margin-top:3px}
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;white-space:nowrap}
+.badge-A,.badge-approved,.badge-completed,.badge-imported{background:var(--green-light);color:var(--green)}
+.badge-B,.badge-running,.badge-contact{background:var(--blue-light);color:var(--blue)}
+.badge-C,.badge-pending_review,.badge-queued{background:var(--amber-light);color:var(--amber)}
+.badge-D,.badge-rejected,.badge-failed,.badge-needs_connector{background:var(--red-light);color:var(--red)}
+.candidate-list{display:grid;gap:10px}
+.candidate{border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff}
+.candidate-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.candidate h4{font-size:14px}
+.candidate .company-meta{font-size:11px;color:var(--text-tertiary);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap}
+.candidate .summary{font-size:12px;line-height:1.55;color:var(--text-secondary);margin-top:9px}
+.contact-line{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;margin-top:10px;font-size:12px}
+.contact-line span{background:var(--bg-muted);border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px;padding-top:10px;border-top:1px solid var(--border)}
+.empty{text-align:center;padding:28px 15px;color:var(--text-tertiary);font-size:13px;line-height:1.6}
+.modal-mask{position:fixed;inset:0;background:rgba(20,18,16,.38);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-mask.show{display:flex}
+.modal{background:#fff;border-radius:12px;width:620px;max-width:96vw;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.modal.wide{width:780px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-head h3{font-size:17px}
+.close{border:0;background:transparent;font-size:20px;cursor:pointer;color:var(--text-tertiary)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+.field input,.field textarea,.field select{width:100%;padding:8px 10px;border:1px solid var(--border-strong);border-radius:7px;background:#fff}
+.field textarea{min-height:88px;resize:vertical;line-height:1.55}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.err{color:var(--red);font-size:12px;margin-top:8px;white-space:pre-wrap}
+.toast{position:fixed;right:24px;bottom:24px;background:#1c1917;color:#fff;border-radius:8px;padding:11px 15px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s;z-index:200}
+.toast.show{opacity:1;transform:translateY(0)}
+.approval{display:flex;align-items:flex-start;gap:8px;background:var(--amber-light);border-radius:8px;padding:10px;font-size:12px;color:#805d13;margin:12px 0}
+.approval input{margin-top:2px}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.project-panel{order:2}.metric-strip{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.sidebar{display:none}.main{margin-left:0;padding:18px 14px}.grid2{grid-template-columns:1fr}.provider{align-items:flex-start;flex-direction:column}.job{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>◆ Mint Sales</h1>
+      <div class="sub">AI 外贸工作台</div>
+    </div>
+    <nav class="nav">
+      <a class="nav-item active" href="./agent.html">🤖 AI 客户智能体</a>
+      <a class="nav-item" href="./prospecting.html">🔍 客户与线索</a>
+      <a class="nav-item" href="./outreach.html">✉️ 外联序列</a>
+      <a class="nav-item" href="./analytics.html">📊 数据分析</a>
+    </nav>
+    <div class="sidebar-footer">客户与商机数据：mintgroup-sales (D1)<br>外部搜索：可插拔获客引擎</div>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h2>AI 客户智能体</h2>
+        <div class="sub">描述产品与目标客户，让系统完成获客、补全、审核、触达和跟进准备</div>
+      </div>
+      <button class="btn btn-primary" id="newProjectBtn">+ 新建产品项目</button>
+    </div>
+
+    <div class="provider">
+      <div>
+        <strong><span class="status-dot" id="providerDot"></span><span id="providerTitle">检查获客引擎</span></strong>
+        <div class="detail" id="providerDetail">正在读取连接状态…</div>
+      </div>
+      <span class="badge badge-pending_review" id="providerBadge">检查中</span>
+    </div>
+
+    <div class="metric-strip">
+      <div class="metric"><div class="lbl">产品项目</div><div class="val" id="mProjects">–</div><div class="sub">可复用、互不干扰</div></div>
+      <div class="metric"><div class="lbl">待审核线索</div><div class="val" id="mPending">–</div><div class="sub">AI 找到，人工确认</div></div>
+      <div class="metric"><div class="lbl">已进入客户池</div><div class="val" id="mImported">–</div><div class="sub">自动建立客户/联系人/商机</div></div>
+      <div class="metric"><div class="lbl">触达草稿</div><div class="val" id="mDrafts">–</div><div class="sub">发送前必须审批</div></div>
+    </div>
+
+    <div class="layout">
+      <section class="project-panel">
+        <div class="card">
+          <div class="card-title">产品项目 <button class="btn btn-sm" id="refreshBtn">刷新</button></div>
+          <div class="project-list" id="projectList"><div class="empty">正在加载项目…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">智能体工作流</div>
+          <div class="muted" style="font-size:12px;line-height:1.85">
+            1. 选择产品项目<br>
+            2. 描述理想客户画像<br>
+            3. 创建实时搜索任务<br>
+            4. 审核公司与决策人<br>
+            5. 补全官网与联系人<br>
+            6. 导入客户池<br>
+            7. 生成并审批开发信
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="command">
+          <h3>告诉智能体要找谁</h3>
+          <p id="commandHint">请先在左侧选择或新建一个产品项目。</p>
+          <textarea id="commandInput" placeholder="例如：帮我找德国宠物用品进口商和品牌商，优先采购负责人，排除无纺布生产商和贸易中间商。"></textarea>
+          <div class="command-row">
+            <select id="countSelect" title="本轮目标数量">
+              <option value="25">25 条</option>
+              <option value="100">100 条</option>
+              <option value="500">500 条</option>
+            </select>
+            <button class="btn btn-primary" id="discoverBtn" disabled>开始智能挖掘</button>
+            <button class="btn" id="manualCandidateBtn" disabled>手工加入候选</button>
+            <span class="tiny" id="discoverStatus"></span>
+          </div>
+          <div class="strategy" id="strategyPreview"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">最近任务 <span class="tiny" id="jobHint"></span></div>
+          <div class="job-list" id="jobList"><div class="empty">选择项目后显示任务。</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">候选线索 <span class="tiny" id="candidateHint"></span></div>
+          <div class="tabs" id="candidateTabs">
+            <button class="pill on" data-status="">全部</button>
+            <button class="pill" data-status="pending_review">待审核</button>
+            <button class="pill" data-status="approved">已批准</button>
+            <button class="pill" data-status="imported">已入池</button>
+            <button class="pill" data-status="contacted">已触达</button>
+            <button class="pill" data-status="rejected">已排除</button>
+          </div>
+          <div class="candidate-list" id="candidateList"><div class="empty">选择项目后显示候选线索。</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">触达草稿 <span class="tiny">发送前人工审批</span></div>
+          <div id="draftList"><div class="empty">暂无草稿。</div></div>
+        </div>
+      </section>
+    </div>
+    <div class="err" id="pageErr"></div>
+  </main>
+</div>
+
+<div class="modal-mask" id="projectModal">
+  <div class="modal">
+    <div class="modal-head"><h3>新建产品项目</h3><button class="close" data-close="projectModal">×</button></div>
+    <div class="field"><label>项目名称 *</label><input id="p_name" placeholder="如：宠物尿垫欧洲市场"></div>
+    <div class="grid2">
+      <div class="field"><label>产品类别</label><input id="p_category" placeholder="如 Super absorbent pet pads"></div>
+      <div class="field"><label>HS 编码</label><input id="p_hs" placeholder="如 4818.90, 5603.92"></div>
+    </div>
+    <div class="field"><label>产品关键词</label><textarea id="p_keywords" placeholder="英文、当地语言、同义词、用途词"></textarea></div>
+    <div class="grid2">
+      <div class="field"><label>目标国家/地区</label><input id="p_countries" placeholder="Germany, France, Netherlands"></div>
+      <div class="field"><label>目标客户类型</label><input id="p_buyers" placeholder="进口商、品牌商、连锁零售、制造商"></div>
+    </div>
+    <div class="field"><label>排除条件</label><input id="p_exclusions" placeholder="供应商、同行工厂、贸易中间商、已注销公司"></div>
+    <div class="field"><label>核心卖点</label><textarea id="p_value" placeholder="你希望 AI 在开发信中使用的真实优势"></textarea></div>
+    <div class="grid2">
+      <div class="field"><label>开发信语言</label><select id="p_language"><option value="en">English</option><option value="zh">中文</option></select></div>
+      <div class="field"><label>你的名字</label><input id="p_sender" placeholder="Sales contact"></div>
+    </div>
+    <div class="field"><label>公司名称</label><input id="p_company" placeholder="Sender company"></div>
+    <div class="err" id="projectErr"></div>
+    <div class="modal-actions"><button class="btn" data-close="projectModal">取消</button><button class="btn btn-primary" id="saveProjectBtn">创建项目</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="manualModal">
+  <div class="modal">
+    <div class="modal-head"><h3>手工加入候选公司</h3><button class="close" data-close="manualModal">×</button></div>
+    <div class="field"><label>公司名称 *</label><input id="m_company" placeholder="Company name"></div>
+    <div class="grid2">
+      <div class="field"><label>国家</label><input id="m_country" placeholder="Germany"></div>
+      <div class="field"><label>行业</label><input id="m_industry" placeholder="Pet products"></div>
+    </div>
+    <div class="field"><label>官网</label><input id="m_website" placeholder="https://..."></div>
+    <div class="grid2">
+      <div class="field"><label>联系人</label><input id="m_contact"></div>
+      <div class="field"><label>职位</label><input id="m_title"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>邮箱</label><input id="m_email" type="email"></div>
+      <div class="field"><label>匹配分</label><input id="m_score" type="number" min="0" max="100" value="60"></div>
+    </div>
+    <div class="err" id="manualErr"></div>
+    <div class="modal-actions"><button class="btn" data-close="manualModal">取消</button><button class="btn btn-primary" id="saveManualBtn">加入候选</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="draftModal">
+  <div class="modal wide">
+    <div class="modal-head"><h3>审核触达草稿</h3><button class="close" data-close="draftModal">×</button></div>
+    <div class="tiny" id="draftRecipient" style="margin-bottom:10px"></div>
+    <div class="field"><label>主题</label><input id="d_subject"></div>
+    <div class="field"><label>正文</label><textarea id="d_body" style="min-height:280px"></textarea></div>
+    <label class="approval"><input type="checkbox" id="d_approved"><span>我已核对收件人、产品信息、价格和措辞，同意通过已配置邮箱发送。系统会追加退订链接。</span></label>
+    <div class="err" id="draftErr"></div>
+    <div class="modal-actions">
+      <button class="btn" data-close="draftModal">关闭</button>
+      <button class="btn" id="saveDraftBtn">保存修改</button>
+      <button class="btn btn-success" id="sendDraftBtn">审批并发送</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+const API='/api/sales';
+let projects=[];
+let currentProjectId='';
+let candidateStatus='';
+let editingDraft=null;
+let pollTimer=null;
+
+async function api(path,opts={}){
+  const r=await fetch(API+path,{...opts,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})}});
+  const raw=await r.text();
+  let data={};
+  try{data=raw?JSON.parse(raw):{}}catch{data={raw}}
+  if(!r.ok){
+    if(r.status===401){ location.href='/api/sales/auth?redirect='+encodeURIComponent('/sales/agent.html'); }
+    throw new Error(data.error||('HTTP '+r.status));
+  }
+  return data;
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function safeUrl(v){const s=String(v||'').trim();return /^https?:\/\//i.test(s)?s:'';}
+function showErr(id,msg){document.getElementById(id).textContent=msg||'';}
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600);}
+function showModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function currentProject(){return projects.find(p=>p.id===currentProjectId)||null;}
+function statusLabel(s){
+  return ({pending_review:'待审核',approved:'已批准',rejected:'已排除',imported:'已入池',contacted:'已触达',
+    queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',needs_connector:'未连接引擎',
+    draft:'草稿',sent:'已发送'})[s]||s||'未知';
+}
+function badgeClass(s){return 'badge badge-'+(esc(s||'pending_review'));}
+function sourceLabel(s){return ({customs_dataset:'海关数据',revor:'REVORAI',manual:'手工导入'})[s]||s||'未知来源';}
+
+async function loadOverview(){
+  const o=await api('/agent/overview');
+  const p=o.provider||{};
+  document.getElementById('providerDot').classList.toggle('on',!!p.configured);
+  document.getElementById('providerTitle').textContent=p.configured?'外部获客引擎已连接':'外部获客引擎尚未连接';
+  const customs=o.customs||{};
+  document.getElementById('providerDetail').textContent=(p.configured
+    ? '可执行实时企业发现与联系人补全；所有线索仍需审核后进入客户池。'
+    : '可先用内部海关数据匹配线索、手工补充候选、审核和生成草稿；连接外部引擎后增加实时网络获客。')
+    + ` 内部海关数据：${customs.count||0} 条（可开发 ${customs.eligible||0}，待复核 ${customs.review||0}，排除 ${customs.excluded||0}）。`;
+  const badge=document.getElementById('providerBadge');
+  badge.textContent=p.configured?'实时+海关数据':((customs.eligible||0)>0?'海关数据可用':'待配置');
+  badge.className='badge '+(p.configured?'badge-completed':'badge-needs_connector');
+  document.getElementById('mProjects').textContent=o.projects?.count||0;
+  document.getElementById('mPending').textContent=o.candidates?.pending||0;
+  document.getElementById('mImported').textContent=o.candidates?.imported||0;
+  document.getElementById('mDrafts').textContent=o.drafts?.draft||0;
+}
+
+async function loadProjects(){
+  const r=await api('/agent/projects');
+  projects=r.data||[];
+  if(currentProjectId&&!projects.some(p=>p.id===currentProjectId))currentProjectId='';
+  if(!currentProjectId&&projects[0])currentProjectId=projects[0].id;
+  const box=document.getElementById('projectList');
+  if(!projects.length){box.innerHTML='<div class="empty">还没有产品项目。点击右上角“新建产品项目”。</div>';return;}
+  box.innerHTML=projects.map(p=>`<div class="project-item ${p.id===currentProjectId?'active':''}" data-project="${esc(p.id)}">
+    <div class="name">${esc(p.name)}</div>
+    <div class="meta"><span>${esc(p.category||'通用产品')}</span><span>候选 ${p.candidate_count||0}</span><span>已入池 ${p.imported_count||0}</span></div>
+  </div>`).join('');
+  box.querySelectorAll('[data-project]').forEach(el=>el.addEventListener('click',()=>selectProject(el.dataset.project)));
+  updateCommand();
+}
+
+function updateCommand(){
+  const p=currentProject();
+  const has=!!p;
+  document.getElementById('discoverBtn').disabled=!has;
+  document.getElementById('manualCandidateBtn').disabled=!has;
+  document.getElementById('commandHint').textContent=has?`当前项目：${p.name}`:'请先在左侧选择或新建一个产品项目。';
+  if(!has){document.getElementById('strategyPreview').textContent='';return;}
+  const parts=['产品：'+(p.category||p.name),p.keywords&&'关键词：'+p.keywords,p.target_countries&&'市场：'+p.target_countries,p.buyer_types&&'客户类型：'+p.buyer_types,p.exclusions&&'排除：'+p.exclusions].filter(Boolean);
+  document.getElementById('strategyPreview').textContent='当前搜索策略：'+parts.join(' · ');
+}
+
+async function selectProject(id){
+  currentProjectId=id;
+  candidateStatus='';
+  document.querySelectorAll('#candidateTabs .pill').forEach(x=>x.classList.toggle('on',x.dataset.status===''));
+  await loadProjects();
+  await Promise.all([loadCandidates(),loadJobs(),loadDrafts()]);
+}
+
+async function loadJobs(){
+  if(!currentProjectId)return;
+  const r=await api('/agent/jobs?project_id='+encodeURIComponent(currentProjectId));
+  const jobs=r.data||[];
+  const box=document.getElementById('jobList');
+  document.getElementById('jobHint').textContent=jobs.length?`${jobs.length} 条`:'';
+  if(!jobs.length){box.innerHTML='<div class="empty">尚未创建获客任务。</div>';return;}
+  box.innerHTML=jobs.map(j=>`<div class="job">
+    <div><div class="name">${esc(j.prompt||'企业发现任务')}</div><div class="meta">${esc(j.created_at||'')} ${j.error?' · '+esc(j.error):''}</div></div>
+    <div><span class="${badgeClass(j.status)}">${statusLabel(j.status)}</span></div>
+  </div>`).join('');
+}
+
+async function loadCandidates(){
+  if(!currentProjectId)return;
+  let path='/agent/candidates?project_id='+encodeURIComponent(currentProjectId);
+  if(candidateStatus)path+='&status='+encodeURIComponent(candidateStatus);
+  const r=await api(path);
+  const list=r.data||[];
+  document.getElementById('candidateHint').textContent=`${list.length} 条`;
+  const box=document.getElementById('candidateList');
+  if(!list.length){box.innerHTML='<div class="empty">当前筛选下没有候选线索。<br>启动智能挖掘，或手工加入一家公司。</div>';return;}
+  box.innerHTML=list.map(c=>{
+    const evidence=(()=>{try{return JSON.parse(c.evidence_json||'{}')}catch{return{}}})();
+    const evidenceText=evidence.description||evidence.criteria?.description||evidence.match?.reason||c.description||'等待进一步调研。';
+    return `<article class="candidate">
+      <div class="candidate-head">
+        <div><h4>${esc(c.company_name)}</h4><div class="company-meta"><span>${esc(c.country||'国家待补')}</span><span>${esc(c.industry||'行业待补')}</span><span>${esc(sourceLabel(c.source))}</span>${safeUrl(c.website)?`<a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>`:''}</div></div>
+        <div><span class="badge badge-${esc(c.priority||'C')}">${esc(c.priority||'C')} · ${c.fit_score||0}</span> <span class="${badgeClass(c.status)}">${statusLabel(c.status)}</span></div>
+      </div>
+      <div class="summary">${esc(evidenceText).slice(0,500)}</div>
+      <div class="contact-line">
+        <span>联系人：${esc(c.contact_name||'待补')}</span>
+        <span>职位：${esc(c.contact_title||'待补')}</span>
+        <span>邮箱：${esc(c.email||'待补')}</span>
+        <span>补全：${esc(statusLabel(c.enrichment_status))}</span>
+      </div>
+      <div class="actions">
+        ${c.status==='pending_review'?`<button class="btn btn-sm btn-success" onclick="reviewCandidate('${esc(c.id)}','approved')">批准</button><button class="btn btn-sm btn-danger" onclick="reviewCandidate('${esc(c.id)}','rejected')">排除</button>`:''}
+        <button class="btn btn-sm" onclick="enrichCandidate('${esc(c.id)}')">AI 补全联系人</button>
+        ${!c.imported_account_id?`<button class="btn btn-sm btn-primary" onclick="promoteCandidate('${esc(c.id)}')">导入客户池</button>`:''}
+        ${c.imported_account_id&&c.email?`<button class="btn btn-sm" onclick="createDraft('${esc(c.id)}')">生成开发信</button>`:''}
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function loadDrafts(){
+  if(!currentProjectId){document.getElementById('draftList').innerHTML='<div class="empty">暂无草稿。</div>';return;}
+  const r=await api('/agent/drafts?project_id='+encodeURIComponent(currentProjectId));
+  const list=r.data||[];
+  const box=document.getElementById('draftList');
+  if(!list.length){box.innerHTML='<div class="empty">暂无草稿。先从已入池候选生成开发信。</div>';return;}
+  box.innerHTML=list.map(d=>`<div class="job"><div><div class="name">${esc(d.subject)}</div><div class="meta">${esc(d.company_name||'')} · ${esc(d.email||'')} · ${esc(d.created_at||'')}</div></div><div style="display:flex;gap:7px;align-items:center"><span class="${badgeClass(d.status)}">${statusLabel(d.status)}</span><button class="btn btn-sm" onclick="openDraftById('${esc(d.id)}')">查看</button></div></div>`).join('');
+}
+
+async function discover(){
+  if(!currentProjectId)return;
+  const btn=document.getElementById('discoverBtn');
+  btn.disabled=true;document.getElementById('discoverStatus').textContent='正在创建任务…';showErr('pageErr','');
+  try{
+    const r=await api('/agent/jobs',{method:'POST',body:JSON.stringify({project_id:currentProjectId,query:document.getElementById('commandInput').value.trim(),count:Number(document.getElementById('countSelect').value)})});
+    document.getElementById('discoverStatus').textContent=r.data?.status==='needs_connector'?'项目已保存；外部引擎未连接':'任务已创建';
+    await Promise.all([loadOverview(),loadJobs()]);
+    schedulePoll();
+  }catch(e){showErr('pageErr',e.message);}
+  finally{btn.disabled=false;}
+}
+
+async function reviewCandidate(id,decision){
+  try{await api('/agent/candidates/'+encodeURIComponent(id)+'/review',{method:'POST',body:JSON.stringify({decision})});toast(decision==='approved'?'已批准':'已排除');await Promise.all([loadCandidates(),loadOverview()]);}
+  catch(e){showErr('pageErr',e.message);}
+}
+async function enrichCandidate(id){
+  try{
+    const r=await api('/agent/candidates/'+encodeURIComponent(id)+'/enrich',{method:'POST',body:'{}'});
+    toast(r.status==='running'?'联系人补全任务已提交，稍后自动刷新':'联系人补全完成');
+    await loadCandidates();schedulePoll();
+  }catch(e){showErr('pageErr',e.message);}
+}
+async function promoteCandidate(id){
+  try{
+    const r=await api('/agent/candidates/'+encodeURIComponent(id)+'/promote',{method:'POST',body:'{}'});
+    toast(r.already_imported?'该客户已在客户池':'已导入客户池，并创建客户、联系人和商机');
+    await Promise.all([loadCandidates(),loadOverview()]);
+  }catch(e){showErr('pageErr',e.message);}
+}
+async function createDraft(id){
+  try{
+    const p=currentProject();
+    const r=await api('/agent/candidates/'+encodeURIComponent(id)+'/draft',{method:'POST',body:JSON.stringify({language:p?.language||'en'})});
+    openDraft(r.data);
+  }catch(e){showErr('pageErr',e.message);}
+}
+
+function openDraft(d){
+  editingDraft=d;
+  document.getElementById('draftRecipient').textContent=`收件人：${d.company_name||''} · ${d.email||''}`;
+  document.getElementById('d_subject').value=d.subject||'';
+  document.getElementById('d_body').value=d.body||'';
+  document.getElementById('d_approved').checked=false;
+  document.getElementById('sendDraftBtn').disabled=d.status==='sent';
+  showErr('draftErr','');
+  showModal('draftModal');
+}
+async function openDraftById(id){
+  try{const r=await api('/agent/drafts?project_id='+encodeURIComponent(currentProjectId));const d=(r.data||[]).find(x=>x.id===id);if(d)openDraft(d);}
+  catch(e){showErr('pageErr',e.message);}
+}
+async function saveDraft(){
+  if(!editingDraft)return null;
+  const r=await api('/agent/drafts/'+encodeURIComponent(editingDraft.id),{method:'PUT',body:JSON.stringify({subject:document.getElementById('d_subject').value,body:document.getElementById('d_body').value})});
+  editingDraft={...editingDraft,...r.data};toast('草稿已保存');return editingDraft;
+}
+async function sendDraft(){
+  if(!editingDraft)return;
+  if(!document.getElementById('d_approved').checked){showErr('draftErr','请先勾选审批确认。');return;}
+  try{
+    await saveDraft();
+    await api('/agent/drafts/'+encodeURIComponent(editingDraft.id)+'/send',{method:'POST',body:JSON.stringify({approved:true})});
+    toast('邮件已发送并记录到客户时间线');closeModal('draftModal');await Promise.all([loadDrafts(),loadCandidates(),loadOverview()]);
+  }catch(e){showErr('draftErr',e.message);}
+}
+
+function schedulePoll(){
+  clearTimeout(pollTimer);
+  pollTimer=setTimeout(async()=>{
+    try{await Promise.all([loadOverview(),loadJobs(),loadCandidates(),loadDrafts()]);}catch{}
+  },5000);
+}
+
+document.getElementById('newProjectBtn').addEventListener('click',()=>{showErr('projectErr','');showModal('projectModal');});
+document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>closeModal(el.dataset.close)));
+document.getElementById('refreshBtn').addEventListener('click',()=>refreshAll());
+document.getElementById('discoverBtn').addEventListener('click',discover);
+document.getElementById('manualCandidateBtn').addEventListener('click',()=>{showErr('manualErr','');showModal('manualModal');});
+document.getElementById('saveProjectBtn').addEventListener('click',async()=>{
+  const name=document.getElementById('p_name').value.trim();
+  if(!name){showErr('projectErr','项目名称必填');return;}
+  try{
+    const r=await api('/agent/projects',{method:'POST',body:JSON.stringify({
+      name,category:document.getElementById('p_category').value,hs_codes:document.getElementById('p_hs').value,
+      keywords:document.getElementById('p_keywords').value,target_countries:document.getElementById('p_countries').value,
+      buyer_types:document.getElementById('p_buyers').value,exclusions:document.getElementById('p_exclusions').value,
+      value_proposition:document.getElementById('p_value').value,language:document.getElementById('p_language').value,
+      sender_name:document.getElementById('p_sender').value,sender_company:document.getElementById('p_company').value
+    })});
+    closeModal('projectModal');currentProjectId=r.id;document.getElementById('p_name').value='';toast('产品项目已创建');
+    await refreshAll();
+  }catch(e){showErr('projectErr',e.message);}
+});
+document.getElementById('saveManualBtn').addEventListener('click',async()=>{
+  if(!currentProjectId){showErr('manualErr','请先选择产品项目');return;}
+  const company=document.getElementById('m_company').value.trim();
+  if(!company){showErr('manualErr','公司名称必填');return;}
+  try{
+    await api('/agent/candidates',{method:'POST',body:JSON.stringify({
+      project_id:currentProjectId,company_name:company,country:document.getElementById('m_country').value,
+      industry:document.getElementById('m_industry').value,website:document.getElementById('m_website').value,
+      contact_name:document.getElementById('m_contact').value,contact_title:document.getElementById('m_title').value,
+      email:document.getElementById('m_email').value,fit_score:Number(document.getElementById('m_score').value)
+    })});
+    closeModal('manualModal');toast('候选公司已加入');await Promise.all([loadCandidates(),loadOverview()]);
+  }catch(e){showErr('manualErr',e.message);}
+});
+document.getElementById('candidateTabs').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-status]');if(!btn)return;
+  candidateStatus=btn.dataset.status;
+  document.querySelectorAll('#candidateTabs .pill').forEach(x=>x.classList.toggle('on',x===btn));
+  loadCandidates();
+});
+document.getElementById('saveDraftBtn').addEventListener('click',saveDraft);
+document.getElementById('sendDraftBtn').addEventListener('click',sendDraft);
+
+async function refreshAll(){
+  document.getElementById('pageErr').textContent='';
+  try{await loadOverview();await loadProjects();await Promise.all([loadJobs(),loadCandidates(),loadDrafts()]);}
+  catch(e){document.getElementById('pageErr').textContent=e.message;}
+}
+refreshAll();
+setInterval(()=>{loadOverview().catch(()=>{});if(currentProjectId){loadJobs().catch(()=>{});loadCandidates().catch(()=>{});loadDrafts().catch(()=>{});}},12000);
+</script>
+<script src="auth.js"></script>
+</body>
+</html>

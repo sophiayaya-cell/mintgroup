@@ -35,6 +35,7 @@ EMAIL_FROM = "sophia.wang@mint-gp.com"
 EMAIL_FROM_NAME = "Mint Sales"
 INQUIRY_NOTIFICATION_EMAIL = "sophia.wang@mint-gp.com"
 APP_BASE_URL = "https://www.mint-gp.com"
+REVOR_BASE_URL = "https://revor.ai"
 # GITHUB_CLIENT_ID 为「Mint Sales Dashboard」专用 OAuth App（与 Decap 分开）
 # Client Secret 用 wrangler secret put GITHUB_CLIENT_SECRET 设置，勿写进本文件
 GITHUB_CLIENT_ID = "Ov23li5B9ExQ7fHwEaj5"
@@ -50,6 +51,7 @@ GITHUB_CLIENT_ID = "Ov23li5B9ExQ7fHwEaj5"
 #    wrangler secret put RESEND_API_KEY      --name mintgroup-sales   # 邮件真实发送(Resend，必填)
 #    wrangler secret put SESSION_SECRET      --name mintgroup-sales   # API 鉴权(Bearer token)
 #    wrangler secret put GITHUB_CLIENT_SECRET --name mintgroup-sales   # GitHub OAuth
+#    wrangler secret put REVOR_API_KEY          --name mintgroup-sales   # REVOR AI 客户挖掘/补全(可选)
 #
 #  邮箱发现/验证（Phase 2）已切换为 StartupHub 免费 SMTP 校验服务：
 #    - 默认端点已硬编码在 prospecting.ts（无需 secret、免 API key、免费）

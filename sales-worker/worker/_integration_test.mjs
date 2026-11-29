@@ -352,6 +352,121 @@ async function rawCall(method, p, headers = {}) {
   const none = await rawCall('GET', '/api/sales/accounts?limit=1');
   check('无凭证访问受保护端点 401', none.status === 401, `(${none.status})`);
 }
+console.log('=== 19. AI 客户智能体：产品项目→候选→客户池→开发信 ===');
+let agentProjectId = null;
+let agentCandidateId = null;
+let agentDraftId = null;
+{
+  const project = await call('POST', '/api/sales/agent/projects', {
+    name: 'Integration Pet Pads', category: 'Super absorbent pet pads', hs_codes: '4818.90',
+    keywords: 'pet pads, puppy training pads', target_countries: 'Germany, France',
+    buyer_types: 'importers, pet brands, retail chains', exclusions: 'suppliers and nonwoven mills',
+    value_proposition: 'OEM sizing, private label and stable lead times.',
+    sender_name: 'Integration Sales', sender_company: 'Mint Test',
+  }, AUTH);
+  check('创建产品项目 HTTP 201', project.status === 201, '(' + project.status + ')');
+  agentProjectId = project.data?.id;
+  check('项目返回 ID', typeof agentProjectId === 'string' && agentProjectId.length > 8, '');
+  const listing = await call('GET', '/api/sales/agent/projects', null, AUTH);
+  check('项目列表 HTTP 200', listing.status === 200, '(' + listing.status + ')');
+  check('项目列表包含新项目', (listing.data?.data || []).some((x) => x.id === agentProjectId), '');
+  const connector = await call('POST', '/api/sales/agent/jobs', { project_id: agentProjectId, query: 'German pet pad importers and brands', count: 25 }, AUTH);
+  check('未配置连接器时任务进入 needs_connector', connector.status === 202 && connector.data?.data?.status === 'needs_connector', '(' + connector.data?.data?.status + ')');
+  check('未配置连接器不伪造候选', db.prepare('SELECT COUNT(*) c FROM lead_candidates WHERE project_id=?').get(agentProjectId).c === 0, '');
+  const manual = await call('POST', '/api/sales/agent/candidates', {
+    project_id: agentProjectId, company_name: 'Agent Buyer GmbH', country: 'Germany',
+    website: 'https://agent-buyer.example', industry: 'Pet products',
+    contact_name: 'Anna Buyer', contact_title: 'Procurement Manager',
+    email: 'anna@agent-buyer.example', fit_score: 82,
+  }, AUTH);
+  check('手工加入候选 HTTP 201', manual.status === 201, '(' + manual.status + ')');
+  agentCandidateId = manual.data?.data?.id;
+  check('候选自动分级 A', manual.data?.data?.priority === 'A', '(' + manual.data?.data?.priority + ')');
+  const approved = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/review', { decision: 'approved' }, AUTH);
+  check('候选审核通过', approved.status === 200 && approved.data?.status === 'approved', '(' + approved.data?.status + ')');
+  const promoted = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/promote', {}, AUTH);
+  check('导入客户池 HTTP 201', promoted.status === 201 && promoted.data?.imported === true, '(' + promoted.status + ')');
+  check('自动创建客户/联系人/商机', Boolean(promoted.data?.account_id && promoted.data?.contact_id && db.prepare('SELECT COUNT(*) c FROM opportunities WHERE account_id=?').get(promoted.data.account_id).c === 1), '');
+  const draft = await call('POST', '/api/sales/agent/candidates/' + agentCandidateId + '/draft', { language: 'en' }, AUTH);
+  check('生成开发信草稿 HTTP 201', draft.status === 201, '(' + draft.status + ')');
+  agentDraftId = draft.data?.data?.id;
+  check('草稿包含公司/收件人回显', draft.data?.data?.company_name === 'Agent Buyer GmbH' && draft.data?.data?.email === 'anna@agent-buyer.example', '');
+  const realFetch = globalThis.fetch;
+  let agentSentTo = null;
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('api.resend.com')) {
+      agentSentTo = JSON.parse(opts?.body || '{}').to?.[0] || null;
+      return new Response(JSON.stringify({ id: 're_agent_test' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return realFetch(url, opts);
+  };
+  const sent = await call('POST', '/api/sales/agent/drafts/' + agentDraftId + '/send', { approved: true }, AUTH);
+  globalThis.fetch = realFetch;
+  check('审批后发送 HTTP 200', sent.status === 200 && sent.data?.sent === true, '(' + sent.status + ')');
+  check('开发信发送到候选邮箱', agentSentTo === 'anna@agent-buyer.example', '(' + agentSentTo + ')');
+  check('草稿状态=已发送', db.prepare('SELECT status FROM outreach_drafts WHERE id=?').get(agentDraftId)?.status === 'sent', '');
+  check('发送事件进入邮件追踪', db.prepare("SELECT COUNT(*) c FROM email_events WHERE event_type='sent' AND metadata LIKE ?").get('%' + agentDraftId + '%').c === 1, '');
+}
+
+console.log('=== 19b. 内部海关数据直接供 AI 匹配 ===');
+{
+  const imported = await call('POST', '/api/sales/agent/customs/import', {
+    dataset_name: 'Integration customs source',
+    records: [
+      { company_name: 'Customs Pet Buyer GmbH', country: 'Germany', product_category: 'super absorbent pet pads', hs_code: '4818.90', import_activity: '18 shipments', origin_countries: 'China', last_shipment_date: '2026-10-01', import_quantity: '36 tons', website: 'https://customs-pet.example', contact_name: 'Klaus Buyer', contact_info: 'klaus@customs-pet.example', business_description: 'Pet pad importer and private-label brand', customer_segment: 'Pet products importer', source_ref: 'integration customs file', confidence: 'A-有提单依据', eligibility_status: 'eligible' },
+      { company_name: 'Customs Supplier Factory', country: 'Germany', product_category: 'super absorbent pet pads', hs_code: '4818.90', import_activity: 'supplier only', contact_info: 'sales@supplier.example', business_description: 'Manufacturer and supplier', customer_segment: 'manufacturer', source_ref: 'integration customs file', confidence: 'A-有提单依据', eligibility_status: 'excluded' },
+    ],
+  }, AUTH);
+  check('海关数据集导入 HTTP 201', imported.status === 201 && imported.data?.imported === 2, '(' + imported.status + '/' + imported.data?.imported + ')');
+  const search = await call('GET', '/api/sales/agent/customs?q=pet', null, AUTH);
+  check('海关数据可查询', search.status === 200 && (search.data?.data || []).some((x) => x.company_name === 'Customs Pet Buyer GmbH'), '');
+  const job = await call('POST', '/api/sales/agent/jobs', { project_id: agentProjectId, count: 25 }, AUTH);
+  check('无外部引擎时海关任务完成', job.status === 202 && job.data?.data?.status === 'completed', '(' + job.data?.data?.status + ')');
+  check('海关任务 provider=customs', job.data?.data?.provider === 'customs', '(' + job.data?.data?.provider + ')');
+  const localCandidate = db.prepare("SELECT * FROM lead_candidates WHERE project_id=? AND company_name='Customs Pet Buyer GmbH'").get(agentProjectId);
+  check('海关数据自动进入候选池', !!localCandidate && localCandidate.source === 'customs_dataset', '(' + localCandidate?.source + ')');
+  check('海关排除记录未进入候选池', !db.prepare("SELECT id FROM lead_candidates WHERE project_id=? AND company_name='Customs Supplier Factory'").get(agentProjectId), '');
+  const overview = await call('GET', '/api/sales/agent/overview', null, AUTH);
+  check('总览显示海关数据计数', overview.data?.customs?.count === 2 && overview.data?.customs?.eligible === 1, '');
+}
+
+console.log('=== 20. REVOR AI 连接器：发现与联系人补全 ===');
+{
+  const providerEnv = { ...env, REVOR_API_KEY: 'test-revor-key', REVOR_BASE_URL: 'https://mock.revor.example' };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.endsWith('/api/v2/prospect-lists')) {
+      return new Response(JSON.stringify({ ok: true, webset: { id: 'ws-test', status: 'queued' }, preparation_job: { id: 'job-test', status: 'queued' } }), { status: 202, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/api/v2/prospect-lists/ws-test')) {
+      return new Response(JSON.stringify({ ok: true, webset: { id: 'ws-test', status: 'completed' } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/api/v2/prospect-lists/ws-test/prospects')) {
+      return new Response(JSON.stringify({ ok: true, webset_status: 'completed', items: [{ id: 'item-1', entity: { name: 'Revor Match GmbH', website: 'https://revor-match.example', industry: 'Pet products', country: 'Germany' }, match: { status: 'full', score: 91 } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/api/v2/research/contacts')) {
+      return new Response(JSON.stringify({ ok: true, job: { status: 'succeeded', result: { contacts: [{ email: 'buyer@revor-match.example', status: 'valid', position: 'Head of Procurement', full_name: 'Eva Buyer', linkedin_url: 'https://linkedin.com/in/eva' }] } } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return realFetch(url, opts);
+  };
+  const req = new Request(BASE + '/api/sales/agent/jobs', { method: 'POST', headers: AUTH, body: JSON.stringify({ project_id: agentProjectId, count: 25 }) });
+  const res = await worker.fetch(req, providerEnv);
+  const body = await res.json();
+  check('连接器任务 HTTP 202', res.status === 202, '(' + res.status + ')');
+  check('连接器任务完成', body.data?.status === 'completed', '(' + body.data?.status + ')');
+  const found = db.prepare("SELECT * FROM lead_candidates WHERE project_id=? AND company_name='Revor Match GmbH'").get(agentProjectId);
+  check('连接器结果写入候选池', !!found, '(' + found?.id + ')');
+  check('连接器评分映射 91/A', found?.fit_score === 91 && found?.priority === 'A', '(' + found?.fit_score + '/' + found?.priority + ')');
+  const enrichReq = new Request(BASE + '/api/sales/agent/candidates/' + found.id + '/enrich', { method: 'POST', headers: AUTH, body: '{}' });
+  const enrichRaw = await worker.fetch(enrichReq, providerEnv);
+  const enrichRes = { status: enrichRaw.status, data: await enrichRaw.json() };
+  check('联系人补全 HTTP 200', enrichRes.status === 200 && enrichRes.data?.status === 'completed', '(' + enrichRes.status + '/' + enrichRes.data?.status + ')');
+  const enriched = db.prepare('SELECT email, contact_name, contact_title FROM lead_candidates WHERE id=?').get(found.id);
+  check('联系人字段自动回填', enriched?.email === 'buyer@revor-match.example' && enriched?.contact_name === 'Eva Buyer', '(' + enriched?.email + ')');
+  globalThis.fetch = realFetch;
+}
+
 // 清理 bundle（测试产物，不入库；safe-delete 钩子可能拦截 rm，用 try 包住避免影响总结）
 import { rmSync } from 'node:fs';
 try { rmSync(new URL('./_bundle.mjs', import.meta.url), { force: true }); } catch { /* 忽略清理失败 */ }

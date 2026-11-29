@@ -306,3 +306,166 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
   ('email_from_name', 'Mint Hygiene Sales'),
   ('currency', 'USD'),
   ('timezone', 'Asia/Shanghai');
+
+-- --------------------------------------------------------
+-- AI Agent Workbench
+-- 产品项目、获客任务、候选线索、补全与触达审批
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product_projects (
+  id                  TEXT PRIMARY KEY,
+  name                TEXT NOT NULL,
+  category            TEXT,
+  hs_codes            TEXT,
+  keywords            TEXT,
+  target_countries    TEXT,
+  buyer_types         TEXT,
+  exclusions          TEXT,
+  value_proposition   TEXT,
+  language            TEXT DEFAULT 'en',
+  sender_name         TEXT,
+  sender_company      TEXT,
+  status              TEXT DEFAULT 'active',
+  created_at          TEXT DEFAULT (datetime('now')),
+  updated_at          TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_projects_status
+  ON product_projects(status, updated_at);
+
+CREATE TABLE IF NOT EXISTS agent_jobs (
+  id                  TEXT PRIMARY KEY,
+  project_id          TEXT REFERENCES product_projects(id) ON DELETE CASCADE,
+  type                TEXT NOT NULL,
+  provider            TEXT DEFAULT 'revor',
+  status              TEXT DEFAULT 'queued',
+  prompt              TEXT,
+  request_json        TEXT,
+  result_json         TEXT,
+  error               TEXT,
+  remote_job_id       TEXT,
+  remote_resource_id  TEXT,
+  credits_used        INTEGER DEFAULT 0,
+  created_at          TEXT DEFAULT (datetime('now')),
+  started_at          TEXT,
+  completed_at        TEXT,
+  last_synced_at      TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_jobs_project
+  ON agent_jobs(project_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_agent_jobs_status
+  ON agent_jobs(status, created_at);
+
+CREATE TABLE IF NOT EXISTS lead_candidates (
+  id                    TEXT PRIMARY KEY,
+  project_id            TEXT NOT NULL REFERENCES product_projects(id) ON DELETE CASCADE,
+  job_id                TEXT REFERENCES agent_jobs(id) ON DELETE SET NULL,
+  company_name          TEXT NOT NULL,
+  normalized_name       TEXT,
+  country               TEXT,
+  website               TEXT,
+  industry              TEXT,
+  company_type          TEXT,
+  description           TEXT,
+  source                TEXT DEFAULT 'revor',
+  source_url            TEXT,
+  evidence_json         TEXT,
+  contact_name          TEXT,
+  contact_title         TEXT,
+  email                 TEXT,
+  phone                 TEXT,
+  linkedin_url          TEXT,
+  research_json         TEXT,
+  fit_score             INTEGER DEFAULT 0,
+  priority              TEXT DEFAULT 'C',
+  status                TEXT DEFAULT 'pending_review',
+  enrichment_status     TEXT DEFAULT 'not_started',
+  enrichment_job_id     TEXT,
+  enrichment_error      TEXT,
+  enriched_at           TEXT,
+  dedupe_key            TEXT NOT NULL,
+  imported_account_id   TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  imported_contact_id   TEXT REFERENCES contacts(id) ON DELETE SET NULL,
+  created_at            TEXT DEFAULT (datetime('now')),
+  updated_at            TEXT DEFAULT (datetime('now')),
+  UNIQUE(project_id, dedupe_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_lead_candidates_project
+  ON lead_candidates(project_id, status, fit_score);
+CREATE INDEX IF NOT EXISTS idx_lead_candidates_email
+  ON lead_candidates(email);
+
+CREATE TABLE IF NOT EXISTS outreach_drafts (
+  id              TEXT PRIMARY KEY,
+  project_id      TEXT NOT NULL REFERENCES product_projects(id) ON DELETE CASCADE,
+  candidate_id    TEXT NOT NULL REFERENCES lead_candidates(id) ON DELETE CASCADE,
+  account_id      TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  contact_id      TEXT REFERENCES contacts(id) ON DELETE SET NULL,
+  channel         TEXT DEFAULT 'email',
+  language        TEXT DEFAULT 'en',
+  subject         TEXT NOT NULL,
+  body            TEXT NOT NULL,
+  status          TEXT DEFAULT 'draft',
+  provider        TEXT DEFAULT 'resend',
+  message_id      TEXT,
+  approved_at     TEXT,
+  sent_at         TEXT,
+  error           TEXT,
+  created_at      TEXT DEFAULT (datetime('now')),
+  updated_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_outreach_drafts_project
+  ON outreach_drafts(project_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_outreach_drafts_candidate
+  ON outreach_drafts(candidate_id, created_at);
+
+
+-- --------------------------------------------------------
+-- Imported customs datasets
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS customs_datasets (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  source_file     TEXT,
+  record_count    INTEGER DEFAULT 0,
+  metadata        TEXT,
+  created_at      TEXT DEFAULT (datetime('now')),
+  updated_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS customs_records (
+  id                  TEXT PRIMARY KEY,
+  dataset_id          TEXT NOT NULL REFERENCES customs_datasets(id) ON DELETE CASCADE,
+  company_name        TEXT NOT NULL,
+  normalized_name     TEXT NOT NULL,
+  country             TEXT,
+  product_category    TEXT,
+  hs_code             TEXT,
+  import_activity     TEXT,
+  origin_countries    TEXT,
+  last_shipment_date  TEXT,
+  import_quantity     TEXT,
+  priority            TEXT,
+  website             TEXT,
+  contact_name        TEXT,
+  contact_info        TEXT,
+  sales_notes         TEXT,
+  business_description TEXT,
+  customer_segment    TEXT,
+  source_ref          TEXT,
+  confidence          TEXT,
+  eligibility_status  TEXT DEFAULT 'review',
+  gap_notes           TEXT,
+  evidence_json       TEXT,
+  created_at          TEXT DEFAULT (datetime('now')),
+  UNIQUE(dataset_id, normalized_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_customs_records_country
+  ON customs_records(dataset_id, country, eligibility_status);
+CREATE INDEX IF NOT EXISTS idx_customs_records_company
+  ON customs_records(normalized_name);
+CREATE INDEX IF NOT EXISTS idx_customs_records_product
+  ON customs_records(product_category);
