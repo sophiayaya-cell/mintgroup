@@ -290,6 +290,7 @@ let currentProjectId='';
 let candidateStatus='';
 let editingDraft=null;
 let pollTimer=null;
+let revorConfigured=false;
 
 async function api(path,opts={}){
   const r=await fetch(API+path,{...opts,credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})}});
@@ -312,24 +313,24 @@ function currentProject(){return projects.find(p=>p.id===currentProjectId)||null
 function statusLabel(s){
   return ({pending_review:'待审核',approved:'已批准',rejected:'已排除',imported:'已入池',contacted:'已触达',
     queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',needs_connector:'未连接引擎',
-    draft:'草稿',sent:'已发送'})[s]||s||'未知';
+    draft:'草稿',sent:'已发送',not_started:'未开始',no_result:'未找到'})[s]||s||'未知';
 }
 function badgeClass(s){return 'badge badge-'+(esc(s||'pending_review'));}
-function sourceLabel(s){return ({customs_dataset:'海关数据',revor:'REVORAI',manual:'手工导入'})[s]||s||'未知来源';}
+function sourceLabel(s){return ({customs_dataset:'海关数据',free_web:'公开搜索',revor:'REVORAI',manual:'手工导入'})[s]||s||'未知来源';}
 
 async function loadOverview(){
   const o=await api('/agent/overview');
   const p=o.provider||{};
-  document.getElementById('providerDot').classList.toggle('on',!!p.configured);
-  document.getElementById('providerTitle').textContent=p.configured?'外部获客引擎已连接':'外部获客引擎尚未连接';
+  revorConfigured=!!p.configured;
+  document.getElementById('providerDot').classList.add('on');
+  document.getElementById('providerTitle').textContent=p.configured?'实时增强与免费获客均已启用':'内置免费获客模式已启用';
   const customs=o.customs||{};
-  document.getElementById('providerDetail').textContent=(p.configured
-    ? '可执行实时企业发现与联系人补全；所有线索仍需审核后进入客户池。'
-    : '可先用内部海关数据匹配线索、手工补充候选、审核和生成草稿；连接外部引擎后增加实时网络获客。')
+  document.getElementById('providerDetail').textContent='无需第三方套餐：支持公开搜索发现企业、官网公开联系方式提取、海关数据匹配、线索评分与开发信生成。'
+    + (p.configured?' 已额外连接 REVORAI 实时增强。':' 可选连接 REVORAI 以增加实时深度搜索。')
     + ` 内部海关数据：${customs.count||0} 条（可开发 ${customs.eligible||0}，待复核 ${customs.review||0}，排除 ${customs.excluded||0}）。`;
   const badge=document.getElementById('providerBadge');
-  badge.textContent=p.configured?'实时+海关数据':((customs.eligible||0)>0?'海关数据可用':'待配置');
-  badge.className='badge '+(p.configured?'badge-completed':'badge-needs_connector');
+  badge.textContent=p.configured?'免费+增强':'免费模式'; 
+  badge.className='badge badge-completed';
   document.getElementById('mProjects').textContent=o.projects?.count||0;
   document.getElementById('mPending').textContent=o.candidates?.pending||0;
   document.getElementById('mImported').textContent=o.candidates?.imported||0;
@@ -409,7 +410,7 @@ async function loadCandidates(){
       </div>
       <div class="actions">
         ${c.status==='pending_review'?`<button class="btn btn-sm btn-success" onclick="reviewCandidate('${esc(c.id)}','approved')">批准</button><button class="btn btn-sm btn-danger" onclick="reviewCandidate('${esc(c.id)}','rejected')">排除</button>`:''}
-        <button class="btn btn-sm" onclick="enrichCandidate('${esc(c.id)}')">AI 补全联系人</button>
+        <button class="btn btn-sm" onclick="enrichCandidate('${esc(c.id)}')">补全官网联系人</button>
         ${!c.imported_account_id?`<button class="btn btn-sm btn-primary" onclick="promoteCandidate('${esc(c.id)}')">导入客户池</button>`:''}
         ${c.imported_account_id&&c.email?`<button class="btn btn-sm" onclick="createDraft('${esc(c.id)}')">生成开发信</button>`:''}
       </div>

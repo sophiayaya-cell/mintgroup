@@ -14,6 +14,7 @@ export interface AgentEnv {
   APP_BASE_URL?: string;
   REVOR_API_KEY?: string;
   REVOR_BASE_URL?: string;
+  DISABLE_PUBLIC_WEB?: string;
 }
 
 const JSON_HEADERS = {
@@ -279,7 +280,7 @@ async function createDiscoveryJob(
       (id, project_id, type, provider, status, prompt, request_json)
      VALUES (?, ?, 'discovery', ?, 'queued', ?, ?)`
   ).bind(
-    jobId, projectId, providerConfigured(env) ? 'hybrid' : 'customs', query,
+    jobId, projectId, providerConfigured(env) ? 'hybrid' : 'free-web', query,
     jsonText({ query, count, target_kind: 'company', locale: project.language === 'zh' ? 'zh' : 'en' })
   ).run();
 
@@ -310,18 +311,18 @@ async function runDiscoveryJob(env: AgentEnv, jobId: string): Promise<void> {
       Number(request.count) || 25,
     );
     if (!providerConfigured(env)) {
-      const status = customsCount > 0 ? 'completed' : 'needs_connector';
-      const error = customsCount > 0
-        ? null
-        : '内部海关数据中没有匹配记录，且未配置 REVOR_API_KEY 进行实时网络搜索。';
+      const requested = Math.max(1, Math.min(Number(request.count) || 25, 25));
+      const webCount = customsCount >= requested
+        ? 0
+        : await runFreeWebDiscovery(env, project, jobId, requested - customsCount);
+      const total = customsCount + webCount;
       await env.DB.prepare(
         `UPDATE agent_jobs
-         SET provider = 'customs', status = ?, result_json = ?, error = ?, completed_at = datetime('now')
+         SET provider = 'free-web', status = 'completed', result_json = ?, error = ?, completed_at = datetime('now')
          WHERE id = ?`
       ).bind(
-        status,
-        jsonText({ customs_candidates: customsCount }),
-        error,
+        jsonText({ customs_candidates: customsCount, web_candidates: webCount }),
+        total > 0 ? null : '内部海关数据和公开网络搜索均未找到匹配企业。',
         jobId
       ).run();
       return;
@@ -473,6 +474,20 @@ async function importCustomsCandidates(
   await env.DB.batch(statements);
   return selected.length;
 }
+
+function decodeWebEntities(value){return String(value||'').replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(parseInt(n,10))).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&nbsp;/g,' ');}
+
+function stripHtml(value){return decodeWebEntities(String(value||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')).trim();}
+
+function safePublicUrl(value){try{const u=new URL(String(value||''));return ['http:','https:'].includes(u.protocol)?u.toString():'';}catch{return '';}}
+
+async function fetchPublicText(url,maxBytes){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),7000);try{const res=await fetch(url,{signal:ctl.signal,redirect:'follow',headers:{'User-Agent':'MintSalesResearch/1.0','Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5'}});if(!res.ok)return '';const type=(res.headers.get('content-type')||'').toLowerCase();if(type&&!/(text|html|xml|json)/.test(type))return '';const raw=await res.text();return raw.slice(0,Math.max(50000,maxBytes||240000));}catch{return '';}finally{clearTimeout(timer);}}
+
+function parseBingResults(xml){const out=[];for(const m of String(xml||'').matchAll(/<item>([\s\S]*?)<\/item>/gi)){const item=m[1];const take=(tag)=>{const r=new RegExp('<'+tag+'>([\\s\\S]*?)<\\/'+tag+'>','i').exec(item);return stripHtml(r?r[1]:'');};const url=safePublicUrl(take('link'));if(url){out.push({title:take('title'),url,snippet:take('description')});}}return out;}
+
+function extractPublicPageInfo(html,pageUrl){const source=String(html||'');const title=stripHtml((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)||[])[1]||'');const siteName=decodeWebEntities((/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const description=decodeWebEntities((/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i.exec(source)||[])[1]||'');const text=stripHtml(source).slice(0,12000);const emails=[...new Set((text.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)||[]).map((x)=>x.toLowerCase()))].slice(0,5);const phones=[...new Set(text.match(/\+?\d[\d\s().-]{8,}\d/g)||[])].slice(0,4);const base=new URL(pageUrl);const links=[];for(const m of source.matchAll(/href=["']([^"'#]+)["']/gi)){try{const u=new URL(decodeWebEntities(m[1]),base);if(u.hostname.replace(/^www\./,'')===base.hostname.replace(/^www\./,'')&&/(contact|kontakt|about|imprint|impressum|company|关于|联系)/i.test(u.pathname)&&!links.includes(u.toString()))links.push(u.toString());}catch{}}return{title,siteName,description,text,emails,phones,contactLinks:links.slice(0,2)};}
+
+async function runFreeWebDiscovery(env,project,jobId,maxResults){const product=text(project.category,180)||text(project.name,180);if(!product)return 0;const keywordList=text(project.keywords,600).split(/[,，;；]+/).map((x)=>x.trim()).filter(Boolean).slice(0,6);const productPhrase=[product,...keywordList].join(' ').slice(0,260);const countries=text(project.target_countries,400).split(/[,，;；]+/).map((x)=>x.trim()).filter((x)=>x&&!/(全球|worldwide|global|any)/i.test(x)).slice(0,2);const queryList=countries.length?countries.map((country)=>'"'+productPhrase+'" importer distributor buyer company "'+country+'"'):['"'+productPhrase+'" importer distributor buyer -supplier -manufacturer','"'+productPhrase+'" company "contact us"'];const searchResults=[];for(const query of queryList.slice(0,2)){const url='https://www.bing.com/search?format=rss&q='+encodeURIComponent(query);const xml=await fetchPublicText(url,180000);if(xml)searchResults.push(...parseBingResults(xml).slice(0,8).map((r,index)=>({...r,query,rank:index+1,country:countries[0]||''})));}const excludedDomains=/(bing\.com|microsoft\.com|linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|alibaba\.com|made-in-china\.com|europages\.|tradeindia\.com|go4worldbusiness\.com|amazon\.)/i;const unique=[];const seen=new Set();for(const result of searchResults.sort((a,b)=>a.rank-b.rank)){const domain=websiteDomain(result.url);if(!domain||excludedDomains.test(domain)||seen.has(domain))continue;seen.add(domain);unique.push({...result,domain});if(unique.length>=Math.min(Math.max(maxResults||8,3),8))break;}const terms=[...new Set((productPhrase.toLowerCase().match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g)||[]).filter((x)=>!['and','the','for','with','company','supplier','manufacturer'].includes(x)))].slice(0,15);const leads=await Promise.all(unique.map(async(result)=>{const root='https://'+result.domain+'/';let html=await fetchPublicText(root,240000);if(!html)html=await fetchPublicText(result.url,240000);let info=extractPublicPageInfo(html,html?root:result.url);if(!info.emails.length&&info.contactLinks.length){const extras=await Promise.all(info.contactLinks.map((u)=>fetchPublicText(u,180000)));const merged=extras.join(' ');if(merged)info=extractPublicPageInfo(html+' '+merged,root);}const hay=[result.title,result.snippet,info.title,info.siteName,info.description,info.text].join(' ').toLowerCase();const matched=terms.filter((term)=>hay.includes(term));if(!matched.length&&result.rank>3)return null;const buyerSignal=/(importer|import|distributor|wholesale|procurement|purchasing|buyer|retailer|brand owner|oem)/i.test(hay);const score=Math.min(100,20+Math.min(32,matched.length*8)+(buyerSignal?15:0)+(info.emails.length?15:0)+(info.phones.length?8:0)+(info.contactLinks.length?5:0)+(result.country?5:0));if(score<45)return null;const cleanTitle=(info.siteName||result.title||result.domain).split(/[|–—:]/)[0].trim();return{company_name:cleanTitle.slice(0,240)||result.domain,country:result.country||'',website:root,source_url:result.url,description:(info.description||result.snippet||info.text).slice(0,3000),email:info.emails[0]||null,phone:info.phones[0]||null,score,matched,buyerSignal,query:result.query,contact_urls:info.contactLinks,evidence:{search_title:result.title,search_snippet:result.snippet,search_rank:result.rank,query:result.query,matched_terms:matched,official_page:(info.description||info.text).slice(0,500),emails:info.emails,phones:info.phones,contact_urls:info.contactLinks}};}));const valid=leads.filter(Boolean);if(!valid.length)return 0;const statements=[];for(const lead of valid){const dedupe=websiteDomain(lead.website)||normalizeCompany(lead.company_name);statements.push(env.DB.prepare("INSERT INTO lead_candidates (id, project_id, job_id, company_name, normalized_name, country, website, industry, company_type, description, source, source_url, evidence_json, contact_name, contact_title, email, phone, fit_score, priority, dedupe_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'free_web', ?, ?, NULL, ?, ?, ?, ?, ?, ?) ON CONFLICT(project_id, dedupe_key) DO UPDATE SET job_id = CASE WHEN lead_candidates.status IN ('imported','contacted') THEN lead_candidates.job_id ELSE excluded.job_id END, company_name = excluded.company_name, country = COALESCE(NULLIF(excluded.country, ''), lead_candidates.country), website = COALESCE(NULLIF(excluded.website, ''), lead_candidates.website), industry = COALESCE(NULLIF(excluded.industry, ''), lead_candidates.industry), description = COALESCE(NULLIF(excluded.description, ''), lead_candidates.description), evidence_json = CASE WHEN lead_candidates.source IN ('revor','customs_dataset') THEN lead_candidates.evidence_json ELSE excluded.evidence_json END, email = COALESCE(NULLIF(lead_candidates.email, ''), excluded.email), phone = COALESCE(NULLIF(lead_candidates.phone, ''), excluded.phone), fit_score = MAX(lead_candidates.fit_score, excluded.fit_score), priority = CASE WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 80 THEN 'A' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 65 THEN 'B' WHEN MAX(lead_candidates.fit_score, excluded.fit_score) >= 50 THEN 'C' ELSE 'D' END, updated_at = datetime('now')").bind(crypto.randomUUID(),text(project.id,100),jobId,lead.company_name,normalizeCompany(lead.company_name),lead.country||null,lead.website,text(project.category,240)||null,lead.buyerSignal?'public buyer signal':'prospect',lead.description,lead.source_url,jsonText(lead.evidence),'公开联系页',lead.email,lead.phone||null,lead.score,priorityOf(lead.score),dedupe));}await env.DB.batch(statements);return valid.length;}
 
 async function syncDiscoveryJob(env: AgentEnv, jobId: string, force = false): Promise<void> {
   const job = await env.DB.prepare('SELECT * FROM agent_jobs WHERE id = ?')
@@ -700,11 +715,33 @@ async function enrichCandidate(env: AgentEnv, id: string): Promise<Response> {
   const candidate = await env.DB.prepare('SELECT * FROM lead_candidates WHERE id = ?')
     .bind(id).first() as Record<string, unknown> | null;
   if (!candidate) return json({ error: 'Candidate not found' }, 404);
-  if (!providerConfigured(env)) {
-    return json({ error: '未配置 REVOR_API_KEY，无法自动补全联系人' }, 503);
-  }
   const domain = websiteDomain(candidate.website);
   if (!domain) return json({ error: '该候选没有可用的企业官网域名' }, 400);
+  if (!providerConfigured(env)) {
+    const root = 'https://' + domain + '/';
+    const html = await fetchPublicText(root, 240000);
+    let info = extractPublicPageInfo(html, root);
+    if (!info.emails.length && info.contactLinks.length) {
+      const extraPages = await Promise.all(info.contactLinks.map((u) => fetchPublicText(u, 180000)));
+      if (extraPages.join(' ')) info = extractPublicPageInfo(html + ' ' + extraPages.join(' '), root);
+    }
+    const hasContact = info.emails.length > 0 || info.phones.length > 0;
+    await env.DB.prepare(
+      `UPDATE lead_candidates
+       SET email = COALESCE(NULLIF(?, ''), email),
+           phone = COALESCE(NULLIF(?, ''), phone),
+           contact_title = CASE WHEN ? = 1 THEN COALESCE(contact_title, '公开联系页') ELSE contact_title END,
+           enrichment_status = ?, research_json = ?, enriched_at = datetime('now'),
+           enrichment_error = NULL, updated_at = datetime('now')
+       WHERE id = ?`
+    ).bind(
+      info.emails[0] || '', info.phones[0] || '', hasContact ? 1 : 0,
+      hasContact ? 'completed' : 'no_result',
+      jsonText({ source: 'free_web', website: root, description: info.description, emails: info.emails, phones: info.phones, contact_urls: info.contactLinks }),
+      id
+    ).run();
+    return json({ status: hasContact ? 'completed' : 'no_result', source: 'free_web', emails: info.emails, phones: info.phones });
+  }
 
   try {
     let result: Record<string, unknown> | null = null;

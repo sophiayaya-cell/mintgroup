@@ -371,7 +371,7 @@ let agentDraftId = null;
   check('项目列表 HTTP 200', listing.status === 200, '(' + listing.status + ')');
   check('项目列表包含新项目', (listing.data?.data || []).some((x) => x.id === agentProjectId), '');
   const connector = await call('POST', '/api/sales/agent/jobs', { project_id: agentProjectId, query: 'German pet pad importers and brands', count: 25 }, AUTH);
-  check('未配置连接器时任务进入 needs_connector', connector.status === 202 && connector.data?.data?.status === 'needs_connector', '(' + connector.data?.data?.status + ')');
+  check('无匹配数据时免费任务完成且不伪造候选', connector.status === 202 && connector.data?.data?.status === 'completed' && connector.data?.data?.provider === 'free-web', '(' + connector.data?.data?.status + '/' + connector.data?.data?.provider + ')');
   check('未配置连接器不伪造候选', db.prepare('SELECT COUNT(*) c FROM lead_candidates WHERE project_id=?').get(agentProjectId).c === 0, '');
   const manual = await call('POST', '/api/sales/agent/candidates', {
     project_id: agentProjectId, company_name: 'Agent Buyer GmbH', country: 'Germany',
@@ -422,12 +422,53 @@ console.log('=== 19b. 内部海关数据直接供 AI 匹配 ===');
   check('海关数据可查询', search.status === 200 && (search.data?.data || []).some((x) => x.company_name === 'Customs Pet Buyer GmbH'), '');
   const job = await call('POST', '/api/sales/agent/jobs', { project_id: agentProjectId, count: 25 }, AUTH);
   check('无外部引擎时海关任务完成', job.status === 202 && job.data?.data?.status === 'completed', '(' + job.data?.data?.status + ')');
-  check('海关任务 provider=customs', job.data?.data?.provider === 'customs', '(' + job.data?.data?.provider + ')');
+  check('海关任务 provider=free-web', job.data?.data?.provider === 'free-web', '(' + job.data?.data?.provider + ')');
   const localCandidate = db.prepare("SELECT * FROM lead_candidates WHERE project_id=? AND company_name='Customs Pet Buyer GmbH'").get(agentProjectId);
   check('海关数据自动进入候选池', !!localCandidate && localCandidate.source === 'customs_dataset', '(' + localCandidate?.source + ')');
   check('海关排除记录未进入候选池', !db.prepare("SELECT id FROM lead_candidates WHERE project_id=? AND company_name='Customs Supplier Factory'").get(agentProjectId), '');
   const overview = await call('GET', '/api/sales/agent/overview', null, AUTH);
   check('总览显示海关数据计数', overview.data?.customs?.count === 2 && overview.data?.customs?.eligible === 1, '');
+}
+
+console.log('=== 19c. 免费公开搜索与官网抓取 ===');
+{
+  const webProject = await call('POST', '/api/sales/agent/projects', {
+    name: 'Free Web Packaging Project', category: 'industrial packaging machine',
+    keywords: 'packaging machine, packaging equipment', target_countries: 'France',
+    buyer_types: 'importer, distributor, buyer', exclusions: 'manufacturer', language: 'en',
+  }, AUTH);
+  const webEnv = { ...env, REVOR_API_KEY: undefined, DISABLE_PUBLIC_WEB: undefined };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes('bing.com/search?format=rss')) {
+      const xml = '<?xml version="1.0"?><rss><channel><item><title>PackagingBuyer SAS - packaging machines</title><link>https://www.packagingbuyer.example/about</link><description>Importer and distributor of industrial packaging machines in France.</description></item></channel></rss>';
+      return new Response(xml, { status: 200, headers: { 'content-type': 'application/rss+xml' } });
+    }
+    if (u === 'https://www.packagingbuyer.example/' || u === 'https://packagingbuyer.example/') {
+      const html = '<html><head><title>PackagingBuyer | Industrial packing</title><meta property="og:site_name" content="PackagingBuyer SAS"><meta name="description" content="Importer and distributor of industrial packaging machines in France."></head><body><a href="/contact">Contact us</a><p>Procurement: buyer@packagingbuyer.example +33 1 23 45 67 89</p></body></html>';
+      return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    if (u === 'https://www.packagingbuyer.example/contact' || u === 'https://packagingbuyer.example/contact') {
+      return new Response('<html><body>Contact buyer@packagingbuyer.example</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    return realFetch(url, opts);
+  };
+  const req = new Request(BASE + '/api/sales/agent/jobs', { method: 'POST', headers: AUTH, body: JSON.stringify({ project_id: webProject.data.id, count: 5 }) });
+  const res = await worker.fetch(req, webEnv);
+  const body = await res.json();
+  check('免费公开搜索任务完成', res.status === 202 && body.data?.status === 'completed', '(' + body.data?.status + '/' + (body.data?.error || '') + ')');
+  check('免费任务 provider=free-web', body.data?.provider === 'free-web', '(' + body.data?.provider + ')');
+  const webCandidate = db.prepare("SELECT * FROM lead_candidates WHERE project_id=? AND source='free_web'").get(webProject.data.id);
+  check('公开搜索企业进入候选池', !!webCandidate, '(' + webCandidate?.company_name + ')');
+  check('官网公开邮箱已提取', webCandidate?.email === 'buyer@packagingbuyer.example', '(' + webCandidate?.email + ')');
+  if (webCandidate) {
+    const enrichReq = new Request(BASE + '/api/sales/agent/candidates/' + webCandidate.id + '/enrich', { method: 'POST', headers: AUTH, body: '{}' });
+    const enrichRaw = await worker.fetch(enrichReq, webEnv);
+    const enrichBody = await enrichRaw.json();
+    check('免费官网联系人补全可用', enrichRaw.status === 200 && enrichBody.source === 'free_web', '(' + enrichRaw.status + '/' + enrichBody.source + ')');
+  }
+  globalThis.fetch = realFetch;
 }
 
 console.log('=== 20. REVOR AI 连接器：发现与联系人补全 ===');
