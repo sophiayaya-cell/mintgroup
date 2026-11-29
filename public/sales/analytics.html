@@ -143,6 +143,19 @@ table.tbl tr.totals td { font-weight:600; background:var(--bg-muted); }
         <div class="card-title">来源转化漏斗</div>
         <table class="tbl" id="sourceTable"></table>
       </div>
+      <div class="metric-strip" id="websiteMetrics"></div>
+      <div class="card">
+        <div class="card-title">官网渠道与来源 <span class="tiny">最近 30 天，仅记录点击与询盘来源</span></div>
+        <table class="tbl" id="websiteSourceTable"></table>
+      </div>
+      <div class="card">
+        <div class="card-title">高意向页面与产品</div>
+        <table class="tbl" id="websitePageTable"></table>
+      </div>
+      <div class="card">
+        <div class="card-title">最近网站事件</div>
+        <table class="tbl" id="websiteRecentTable"></table>
+      </div>
     </section>
   </main>
 </div>
@@ -221,6 +234,10 @@ const SRC_LABELS = {
   src_exhibition:'展会名单', src_website:'网站询盘', src_manual:'手动录入',
   src_referral:'转介绍', src_ads:'广告投放', src_other:'其他',
 };
+
+function esc(value){
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
 
 async function apiGet(path){
   const r = await fetch(path, { credentials: 'same-origin' });
@@ -395,6 +412,54 @@ async function renderSources(){
     </tr></thead><tbody>${rows}</tbody>`;
 }
 
+async function renderWebsiteAttribution(){
+  const metricsEl=document.getElementById('websiteMetrics');
+  const sourceEl=document.getElementById('websiteSourceTable');
+  const pageEl=document.getElementById('websitePageTable');
+  const recentEl=document.getElementById('websiteRecentTable');
+  try {
+    const data=await apiGet('/api/sales/analytics/website?days=30');
+    const s=data.summary||{};
+    metricsEl.innerHTML=[
+      {lbl:'网站询盘',val:s.inquiries||0,c:'var(--purple)'},
+      {lbl:'WhatsApp 点击',val:s.whatsapp_clicks||0,c:'var(--teal)'},
+      {lbl:'邮件点击',val:s.email_clicks||0,c:'var(--blue)'},
+      {lbl:'电话点击',val:s.phone_clicks||0,c:'var(--amber)'},
+      {lbl:'点击后询盘率',val:(s.form_conversion_rate||0)+'%',c:'var(--coral)'},
+    ].map(m=>`<div class="metric"><div class="lbl">${m.lbl}</div><div class="val" style="color:${m.c}">${m.val}</div><div class="sub2">近 30 天</div></div>`).join('');
+
+    const sources=data.sources||[];
+    sourceEl.innerHTML=`
+      <thead><tr><th class="l">来源</th><th>询盘</th><th>联系点击</th></tr></thead>
+      <tbody>${sources.length?sources.map(r=>`<tr><td class="l">${esc(r.source||'website')}</td><td>${r.inquiries||0}</td><td>${r.contact_clicks||0}</td></tr>`).join(''):'<tr><td class="l muted" colspan="3">暂无网站来源数据</td></tr>'}</tbody>`;
+
+    const rows=[
+      ...(data.pages||[]).map(r=>({label:r.page_path||'未知页面',type:'页面',clicks:r.clicks||0})),
+      ...(data.products||[]).map(r=>({label:r.product_slug||'未知产品',type:'产品',clicks:r.clicks||0})),
+    ].sort((a,b)=>b.clicks-a.clicks).slice(0,12);
+    pageEl.innerHTML=`<thead><tr><th class="l">页面 / 产品</th><th>类型</th><th>联系点击</th></tr></thead>
+      <tbody>${rows.length?rows.map(r=>`<tr><td class="l">${esc(r.label)}</td><td>${r.type}</td><td>${r.clicks}</td></tr>`).join(''):'<tr><td class="l muted" colspan="3">暂无联系点击数据</td></tr>'}</tbody>`;
+
+    const recent=data.recent||[];
+    const labels={inquiry:'询盘',contact_click:'联系点击'};
+    recentEl.innerHTML=`
+      <thead><tr><th class="l">时间</th><th>事件</th><th>渠道</th><th class="l">页面 / 产品</th><th>来源</th><th>已关联客户</th></tr></thead>
+      <tbody>${recent.length?recent.map(r=>`<tr>
+        <td class="l">${esc(r.created_at||'')}</td>
+        <td>${esc(labels[r.event_type]||r.event_type||'')}</td>
+        <td>${esc(r.channel||'-')}</td>
+        <td class="l">${esc(r.product_slug||r.page_path||'-')}</td>
+        <td>${esc(r.source||'-')}</td>
+        <td>${r.linked_to_contact?'是':'否'}</td>
+      </tr>`).join(''):'<tr><td class="l muted" colspan="6">暂无网站事件</td></tr>'}</tbody>`;
+  } catch(e) {
+    metricsEl.innerHTML='<div class="metric"><div class="lbl">网站归因</div><div class="val" style="font-size:14px;color:var(--red)">加载失败</div></div>';
+    sourceEl.innerHTML='';
+    pageEl.innerHTML='';
+    recentEl.innerHTML=`<tbody><tr><td class="l muted">${esc(e.message)}</td></tr></tbody>`;
+  }
+}
+
 // ============ 导航 ============
 function switchView(name){
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.view===name));
@@ -403,7 +468,7 @@ function switchView(name){
   });
   if(name==='trends') renderTrends();
   if(name==='roi') renderRoi();
-  if(name==='sources') renderSources();
+  if(name==='sources') { renderSources(); renderWebsiteAttribution(); }
 }
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',()=>switchView(n.dataset.view)));
 

@@ -1,0 +1,122 @@
+<script is:inline>
+  (() => {
+    const FIRST_KEY = 'mint_attr_first';
+    const LAST_KEY = 'mint_attr_last';
+    const VISIT_KEY = 'mint_visit_id';
+    const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+
+    const readJson = (storage, key) => {
+      try {
+        const value = JSON.parse(storage.getItem(key) || 'null');
+        return value && (!value.saved_at || Date.now() - value.saved_at < MAX_AGE) ? value : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const writeJson = (storage, key, value) => {
+      try {
+        storage.setItem(key, JSON.stringify({ ...value, saved_at: Date.now() }));
+      } catch {}
+    };
+
+    let host = '';
+    try {
+      host = document.referrer ? new URL(document.referrer).hostname : '';
+    } catch {}
+    if (host === window.location.hostname) host = '';
+
+    const params = new URLSearchParams(window.location.search);
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const locale = document.documentElement.lang || '';
+    const productSlug = pathParts[1] === 'products' ? (pathParts[2] || '') : '';
+    const utm = {
+      utm_source: params.get('utm_source') || '',
+      utm_medium: params.get('utm_medium') || '',
+      utm_campaign: params.get('utm_campaign') || '',
+      utm_content: params.get('utm_content') || '',
+      utm_term: params.get('utm_term') || ''
+    };
+    const hasTouch = Object.values(utm).some(Boolean) || Boolean(host);
+    const source = (utm.utm_source || (host ? 'referral' : 'direct')).toLowerCase();
+    const touch = {
+      source,
+      referrer_host: host,
+      landing_page: window.location.href,
+      ...utm
+    };
+
+    let first = readJson(window.localStorage, FIRST_KEY);
+    let last = readJson(window.localStorage, LAST_KEY);
+    if (!first) {
+      first = touch;
+      writeJson(window.localStorage, FIRST_KEY, first);
+    }
+    if (hasTouch || !last) {
+      last = touch;
+      writeJson(window.localStorage, LAST_KEY, last);
+    }
+
+    let anonymousId = '';
+    try {
+      anonymousId = window.sessionStorage.getItem(VISIT_KEY) || '';
+      if (!anonymousId) {
+        anonymousId = window.crypto?.randomUUID?.() || `visit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        window.sessionStorage.setItem(VISIT_KEY, anonymousId);
+      }
+    } catch {
+      anonymousId = `visit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    const payload = () => ({
+      anonymous_id: anonymousId,
+      page_path: window.location.pathname,
+      locale,
+      product_slug: productSlug,
+      source: last?.source || first?.source || 'direct',
+      source_ref: [last?.utm_medium, last?.utm_campaign].filter(Boolean).join(' / '),
+      utm_source: last?.utm_source || first?.utm_source || '',
+      utm_medium: last?.utm_medium || first?.utm_medium || '',
+      utm_campaign: last?.utm_campaign || first?.utm_campaign || '',
+      utm_content: last?.utm_content || first?.utm_content || '',
+      utm_term: last?.utm_term || first?.utm_term || '',
+      referrer_host: first?.referrer_host || '',
+      landing_page: first?.landing_page || window.location.href,
+      first_touch: first || null,
+      last_touch: last || null
+    });
+
+    const sendContactEvent = (channel, target) => {
+      if (navigator.doNotTrack === '1') return;
+      const body = JSON.stringify({ channel, target, attribution: payload() });
+      try {
+        fetch('/api/sales/webhooks/contact-click', {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body
+        }).catch(() => {});
+      } catch {
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(
+            '/api/sales/webhooks/contact-click',
+            new Blob([body], { type: 'text/plain;charset=UTF-8' })
+          );
+        }
+      }
+    };
+
+    document.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!link) return;
+      const href = link.getAttribute('href') || '';
+      let channel = '';
+      if (/^(mailto:)/i.test(href)) channel = 'email';
+      else if (/^(tel:)/i.test(href)) channel = 'phone';
+      else if (/^https?:\/\/(?:wa\.me|api\.whatsapp\.com)\//i.test(href)) channel = 'whatsapp';
+      if (channel) sendContactEvent(channel, href);
+    }, { passive: true });
+
+    window.MintAttribution = { getPayload: payload };
+  })();
+</script>

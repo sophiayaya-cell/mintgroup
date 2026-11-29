@@ -1,6 +1,7 @@
 ---
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import AttributionTracker from '../components/AttributionTracker.astro';
 import { UI, type Locale, LOCALES } from '../i18n/ui';
 import { LABELS } from '../i18n/labels';
 import { FORM } from '../i18n/form';
@@ -192,6 +193,7 @@ const orgJsonLd = {
     </style>
   </head>
   <body>
+    <AttributionTracker />
     <Header locale={locale} />
     <main>
       <slot />

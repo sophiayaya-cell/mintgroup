@@ -23,6 +23,18 @@ class D1Stmt {
 class D1 {
   constructor(db) { this.db = db; }
   prepare(sql) { return new D1Stmt(this.db, sql); }
+  async batch(statements) {
+    this.db.exec('BEGIN');
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      this.db.exec('COMMIT');
+      return results;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
 }
 
 // ---------- 建库 + 跑 schema ----------
@@ -207,7 +219,72 @@ console.log('=== 15. Phase 4: analytics/sources ===');
   const customs = (d || []).find(x => x.source === 'customs');
   check('含 customs 来源 (导入测试产生)', !!customs, `(found=${!!customs})`);
 }
-console.log('=== 16. send-now 测试模式 (testTo) 不污染真实买家 ===');
+
+console.log('=== 16. 官网点击归因 + 询盘自动进入工作台 ===');
+{
+  const attribution = {
+    anonymous_id: 'anon-website-test',
+    page_path: '/en/products/sms-nonwoven-fabric/',
+    locale: 'en',
+    product_slug: 'sms-nonwoven-fabric',
+    source: 'google',
+    utm_source: 'google',
+    utm_medium: 'cpc',
+    utm_campaign: 'medical-sms-test',
+    referrer_host: 'google.com',
+    landing_page: 'https://www.mint-gp.com/en/products/sms-nonwoven-fabric/?utm_source=google',
+  };
+  const click = await call('POST', '/api/sales/webhooks/contact-click', {
+    channel: 'whatsapp',
+    target: 'https://wa.me/8618053308111',
+    attribution,
+  });
+  check('联系点击 HTTP 202', click.status === 202, `(${click.status})`);
+  const clickRow = db.prepare("SELECT * FROM website_events WHERE anonymous_id='anon-website-test' AND event_type='contact_click'").get();
+  check('WhatsApp 点击已落库', clickRow && clickRow.channel === 'whatsapp', `(channel=${clickRow?.channel})`);
+
+  const realFetch = globalThis.fetch;
+  let notifiedTo = null;
+  globalThis.fetch = async (url, opts) => {
+    if (typeof url === 'string' && url.includes('api.resend.com')) {
+      try { notifiedTo = (JSON.parse(opts?.body || '{}').to || [])[0] || null; } catch {}
+      return new Response(JSON.stringify({ id: 're_inquiry' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return realFetch(url, opts);
+  };
+  const inquiry = await call('POST', '/api/sales/webhooks/inquiry', {
+    name: 'Website Buyer',
+    company: 'Website Buyer GmbH',
+    email: 'buyer@website-test.example',
+    country: 'Germany',
+    product: 'SMS Nonwoven Fabric',
+    product_slug: 'sms-nonwoven-fabric',
+    quantity: '50000 pcs',
+    message: 'Please quote medical SMS fabric.',
+    request_id: 'inquiry-test-1',
+    attribution,
+  });
+  globalThis.fetch = realFetch;
+  check('询盘 HTTP 201', inquiry.status === 201, `(${inquiry.status})`);
+  check('询盘通知邮件已发送', inquiry.data?.email_notified === true && notifiedTo === 'sales@mint-gp.com', `(to=${notifiedTo})`);
+  const account = db.prepare("SELECT * FROM accounts WHERE company_name='Website Buyer GmbH'").get();
+  check('自动创建客户', !!account, `(id=${account?.id})`);
+  check('客户来源=google', account?.source === 'google', `(source=${account?.source})`);
+  const contact = db.prepare("SELECT * FROM contacts WHERE email='buyer@website-test.example'").get();
+  check('自动创建联系人', !!contact, `(id=${contact?.id})`);
+  const opp = account ? db.prepare('SELECT COUNT(*) c FROM opportunities WHERE account_id=?').get(account.id) : { c: 0 };
+  check('自动创建商机', opp.c === 1, `(c=${opp.c})`);
+  const activity = account ? db.prepare("SELECT COUNT(*) c FROM activities WHERE account_id=? AND type='inquiry'").get(account.id) : { c: 0 };
+  check('自动创建询盘活动', activity.c === 1, `(c=${activity.c})`);
+  const linked = db.prepare("SELECT contact_id FROM website_events WHERE anonymous_id='anon-website-test' AND event_type='contact_click'").get();
+  check('历史点击已关联联系人', linked?.contact_id === contact?.id, `(linked=${linked?.contact_id})`);
+  const websiteAnalytics = await call('GET', '/api/sales/analytics/website?days=30', null, AUTH);
+  check('官网归因接口 HTTP 200', websiteAnalytics.status === 200, `(${websiteAnalytics.status})`);
+  check('官网归因含 1 个询盘', websiteAnalytics.data?.summary?.inquiries === 1, `(${websiteAnalytics.data?.summary?.inquiries})`);
+  check('官网归因含 WhatsApp 点击', websiteAnalytics.data?.summary?.whatsapp_clicks === 1, `(${websiteAnalytics.data?.summary?.whatsapp_clicks})`);
+}
+
+console.log('=== 17. send-now 测试模式 (testTo) 不污染真实买家 ===');
 {
   // 准备：让种子入组 e1 成为"到期待发"
   db.prepare("UPDATE campaign_enrollments SET next_step_at = datetime('now','-1 hour'), current_step = 0, status='active' WHERE id='e1'").run();
@@ -237,8 +314,8 @@ console.log('=== 16. send-now 测试模式 (testTo) 不污染真实买家 ===');
   const ev = db.prepare("SELECT COUNT(*) c FROM email_events WHERE event_type='sent' AND enrollment_id='e1'").get();
   check('测试模式未落 sent 事件', ev.c === 0, `(c=${ev.c})`);
 }
-// ===== 17. Dashboard GitHub OAuth 登录路由（与 Decap 同一 OAuth App）=====
-console.log('=== 17. Dashboard GitHub OAuth 登录 ===');
+// ===== 18. Dashboard GitHub OAuth 登录路由（与 Decap 同一 OAuth App）=====
+console.log('=== 18. Dashboard GitHub OAuth 登录 ===');
 async function rawCall(method, p, headers = {}) {
   const req = new Request(BASE + p, { method, headers });
   const res = await worker.fetch(req, env);

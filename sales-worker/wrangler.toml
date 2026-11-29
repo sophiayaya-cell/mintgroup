@@ -33,6 +33,7 @@ crons = ["0 * * * *"]
 # 实际存在的邮箱；sales@mint-gp.com 不存在，故发件/退信回复都指向 sophia.wang@mint-gp.com
 EMAIL_FROM = "sophia.wang@mint-gp.com"
 EMAIL_FROM_NAME = "Mint Sales"
+INQUIRY_NOTIFICATION_EMAIL = "sophia.wang@mint-gp.com"
 APP_BASE_URL = "https://www.mint-gp.com"
 # GITHUB_CLIENT_ID 为「Mint Sales Dashboard」专用 OAuth App（与 Decap 分开）
 # Client Secret 用 wrangler secret put GITHUB_CLIENT_SECRET 设置，勿写进本文件

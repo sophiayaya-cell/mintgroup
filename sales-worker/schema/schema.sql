@@ -247,6 +247,39 @@ INSERT OR IGNORE INTO lead_sources (id, name, type, status) VALUES
   ('src_website',    '网站询盘',       'webhook',    'active');
 
 -- --------------------------------------------------------
+-- Website Events (官网来源与联系行为)
+-- 只记录页面、来源和匿名会话，不保存聊天内容或完整 IP。
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS website_events (
+  id              TEXT PRIMARY KEY,
+  anonymous_id    TEXT,
+  event_type      TEXT NOT NULL,          -- page_view | contact_click | inquiry
+  channel         TEXT,                   -- whatsapp | email | phone | form
+  page_path       TEXT,
+  locale          TEXT,
+  product_slug    TEXT,
+  source          TEXT,
+  source_ref      TEXT,
+  utm_source      TEXT,
+  utm_medium      TEXT,
+  utm_campaign    TEXT,
+  utm_content     TEXT,
+  utm_term        TEXT,
+  referrer_host   TEXT,
+  landing_page    TEXT,
+  account_id      TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  contact_id      TEXT REFERENCES contacts(id) ON DELETE SET NULL,
+  metadata        TEXT,
+  created_at      TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_website_events_anonymous ON website_events(anonymous_id);
+CREATE INDEX IF NOT EXISTS idx_website_events_type ON website_events(event_type);
+CREATE INDEX IF NOT EXISTS idx_website_events_channel ON website_events(channel);
+CREATE INDEX IF NOT EXISTS idx_website_events_created ON website_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_website_events_account ON website_events(account_id);
+
+-- --------------------------------------------------------
 --  Users (用户)
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (

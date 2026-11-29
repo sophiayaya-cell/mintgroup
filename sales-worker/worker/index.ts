@@ -26,12 +26,14 @@
  *   GET    /api/analytics/trends?days=30   时间趋势序列 (Phase 4)
  *   GET    /api/analytics/roi              序列 ROI 投入产出 (Phase 4)
  *   GET    /api/analytics/sources          线索来源归因 (Phase 4)
+ *   GET    /api/analytics/website          官网联系按钮与询盘归因
  *   GET    /api/lead-sources        线索来源列表
  *   POST   /api/leads/import        批量导入线索 (增强版: 去重+评分+邮箱发现)
  *   POST   /api/prospecting/search   线索自动获取 (按来源发现+评分)
  *   POST   /api/prospecting/discover-emails  邮箱发现与验证
  *   GET    /api/prospecting/scoring-model     评分模型
  *   POST   /api/webhooks/inquiry    网站询盘 webhook
+ *   POST   /api/webhooks/contact-click 网站联系按钮点击
  *
  *  Phase 3 外联自动化:
  *   GET    /api/campaigns/:id              序列详情(含步骤)
@@ -73,6 +75,7 @@ export interface Env {
   RESEND_API_KEY: string;
   EMAIL_FROM: string;
   EMAIL_FROM_NAME?: string;
+  INQUIRY_NOTIFICATION_EMAIL?: string;
   APP_BASE_URL: string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
@@ -98,6 +101,13 @@ function json(data: unknown, status = 200): Response {
 
 function genId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function isAllowedSiteOrigin(request: Request): boolean {
+  const origin = request.headers.get('Origin');
+  // Server-to-server tests/calls may omit Origin; browser submissions must
+  // come from one of the production site origins.
+  return !origin || origin === 'https://www.mint-gp.com' || origin === 'https://mint-gp.com';
 }
 
 /** 把 undefined 转为 null，避免 D1 / SQLite 拒绝 undefined 绑定（前端部分字段缺失时必现） */
@@ -195,7 +205,12 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   // Public endpoints
   if (path === '/api/webhooks/inquiry' && method === 'POST') {
+    if (!isAllowedSiteOrigin(request)) return json({ error: 'Origin not allowed' }, 403);
     return handleInquiryWebhook(request, env);
+  }
+  if (path === '/api/webhooks/contact-click' && method === 'POST') {
+    if (!isAllowedSiteOrigin(request)) return json({ error: 'Origin not allowed' }, 403);
+    return handleContactClick(request, env);
   }
 
   // --- Phase 3: 公开追踪 / 退订 / 回执端点 (邮件收件人触发，无鉴权) ---
@@ -372,6 +387,9 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   }
   if (path === '/api/analytics/sources' && method === 'GET') {
     return analyticsSources(env);
+  }
+  if (path === '/api/analytics/website' && method === 'GET') {
+    return analyticsWebsite(env, url);
   }
 
   // --- Phase 2: 线索自动获取 ---
@@ -900,6 +918,79 @@ async function analyticsSources(env: Env): Promise<Response> {
   return json({ data });
 }
 
+/** GET /api/analytics/website?days=30 — 官网联系按钮、询盘和来源归因 */
+async function analyticsWebsite(env: Env, url: URL): Promise<Response> {
+  const days = Math.min(Math.max(parseInt(url.searchParams.get('days') || '30', 10) || 30, 1), 365);
+  const cutoff = new Date(Date.now() - (days - 1) * 86400000)
+    .toISOString()
+    .slice(0, 19)
+    .replace('T', ' ');
+
+  const eventRows = await env.DB.prepare(
+    `SELECT event_type, channel, COUNT(*) AS count
+     FROM website_events
+     WHERE created_at >= ?
+     GROUP BY event_type, channel`
+  ).bind(cutoff).all();
+  const pageRows = await env.DB.prepare(
+    `SELECT page_path, COUNT(*) AS clicks
+     FROM website_events
+     WHERE event_type = 'contact_click' AND created_at >= ?
+     GROUP BY page_path
+     ORDER BY clicks DESC LIMIT 10`
+  ).bind(cutoff).all();
+  const productRows = await env.DB.prepare(
+    `SELECT product_slug, COUNT(*) AS clicks
+     FROM website_events
+     WHERE event_type = 'contact_click' AND product_slug IS NOT NULL AND product_slug <> ''
+       AND created_at >= ?
+     GROUP BY product_slug
+     ORDER BY clicks DESC LIMIT 10`
+  ).bind(cutoff).all();
+  const sourceRows = await env.DB.prepare(
+    `SELECT COALESCE(source, 'website') AS source,
+            SUM(CASE WHEN event_type = 'inquiry' THEN 1 ELSE 0 END) AS inquiries,
+            SUM(CASE WHEN event_type = 'contact_click' THEN 1 ELSE 0 END) AS contact_clicks
+     FROM website_events
+     WHERE created_at >= ?
+     GROUP BY COALESCE(source, 'website')
+     ORDER BY inquiries DESC, contact_clicks DESC`
+  ).bind(cutoff).all();
+  const recentRows = await env.DB.prepare(
+    `SELECT id, event_type, channel, page_path, product_slug, source, created_at,
+            CASE WHEN contact_id IS NULL THEN 0 ELSE 1 END AS linked_to_contact
+     FROM website_events
+     WHERE created_at >= ?
+     ORDER BY created_at DESC LIMIT 20`
+  ).bind(cutoff).all();
+
+  const counts: Record<string, number> = {};
+  for (const row of eventRows.results as Array<{ event_type: string; channel?: string; count: number }>) {
+    counts[row.event_type] = (counts[row.event_type] || 0) + Number(row.count || 0);
+    if (row.event_type === 'contact_click' && row.channel) {
+      counts[`channel_${row.channel}`] = Number(row.count || 0);
+    }
+  }
+  const inquiries = counts.inquiry || 0;
+  const contactClicks = counts.contact_click || 0;
+  return json({
+    days,
+    cutoff,
+    summary: {
+      inquiries,
+      contact_clicks: contactClicks,
+      whatsapp_clicks: counts.channel_whatsapp || 0,
+      email_clicks: counts.channel_email || 0,
+      phone_clicks: counts.channel_phone || 0,
+      form_conversion_rate: contactClicks > 0 ? +((inquiries / contactClicks) * 100).toFixed(1) : 0,
+    },
+    pages: pageRows.results,
+    products: productRows.results,
+    sources: sourceRows.results,
+    recent: recentRows.results,
+  });
+}
+
 // ============================================================
 //  LEAD SOURCES & IMPORT
 // ============================================================
@@ -923,42 +1014,355 @@ async function handleEnhancedImport(request: Request, env: ImportEnv): Promise<R
 // ============================================================
 //  WEBHOOK: 网站询盘
 // ============================================================
+type SiteAttribution = {
+  anonymousId: string;
+  pagePath: string;
+  locale: string;
+  productSlug: string;
+  source: string;
+  sourceRef: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmContent: string;
+  utmTerm: string;
+  referrerHost: string;
+  landingPage: string;
+};
+
+function safeString(value: unknown, max = 240): string {
+  return typeof value === 'string'
+    ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
+    : '';
+}
+
+function safeSource(value: string): string {
+  const clean = value.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  return clean.slice(0, 48);
+}
+
+function readAttribution(body: Record<string, unknown>): SiteAttribution {
+  const raw = body.attribution && typeof body.attribution === 'object'
+    ? body.attribution as Record<string, unknown>
+    : {};
+  const utmSource = safeString(raw.utm_source, 80);
+  const referrerHost = safeString(raw.referrer_host, 120).toLowerCase();
+  const suppliedSource = safeSource(safeString(raw.source, 80));
+  const source = utmSource
+    ? safeSource(utmSource)
+    : suppliedSource || (referrerHost ? 'referral' : 'website');
+  const medium = safeString(raw.utm_medium, 80);
+  const campaign = safeString(raw.utm_campaign, 120);
+  return {
+    anonymousId: safeString(raw.anonymous_id, 100),
+    pagePath: safeString(raw.page_path, 300),
+    locale: safeString(raw.locale, 12),
+    productSlug: safeString(raw.product_slug, 120),
+    source: source || 'website',
+    sourceRef: [medium, campaign].filter(Boolean).join(' / ').slice(0, 240),
+    utmSource,
+    utmMedium: medium,
+    utmCampaign: campaign,
+    utmContent: safeString(raw.utm_content, 120),
+    utmTerm: safeString(raw.utm_term, 120),
+    referrerHost,
+    landingPage: safeString(raw.landing_page, 500),
+  };
+}
+
+function escapeHtml(value: unknown): string {
+  return safeString(value, 2000)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function notifyInquiry(
+  env: Env,
+  body: Record<string, unknown>,
+  attribution: SiteAttribution,
+  accountId: string
+): Promise<boolean> {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  const to = env.INQUIRY_NOTIFICATION_EMAIL || env.EMAIL_FROM;
+  const name = safeString(body.name, 160) || 'Unknown';
+  const email = safeString(body.email, 240);
+  const company = safeString(body.company, 240) || '-';
+  const product = safeString(body.product, 240) || 'General';
+  const quantity = safeString(body.quantity, 240) || '-';
+  const country = safeString(body.country, 160) || '-';
+  const message = safeString(body.message, 5000) || '-';
+  const sourceLine = [
+    attribution.source,
+    attribution.utmMedium && `medium: ${attribution.utmMedium}`,
+    attribution.utmCampaign && `campaign: ${attribution.utmCampaign}`,
+    attribution.pagePath && `page: ${attribution.pagePath}`,
+  ].filter(Boolean).join(' · ');
+
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2a28;max-width:680px">
+    <h2 style="color:#3a7a59;margin-bottom:12px">New website inquiry</h2>
+    <p><strong>Name:</strong> ${escapeHtml(name)}<br>
+    <strong>Company:</strong> ${escapeHtml(company)}<br>
+    <strong>Email:</strong> ${escapeHtml(email)}<br>
+    <strong>Country:</strong> ${escapeHtml(country)}<br>
+    <strong>Product:</strong> ${escapeHtml(product)}<br>
+    <strong>Quantity:</strong> ${escapeHtml(quantity)}</p>
+    <p><strong>Message:</strong><br>${escapeHtml(message).replace(/\n/g, '<br>')}</p>
+    <hr style="border:0;border-top:1px solid #e3ebe8;margin:18px 0">
+    <p style="color:#5b6b67;font-size:13px"><strong>Source:</strong> ${escapeHtml(sourceLine)}<br>
+    <strong>CRM account:</strong> ${escapeHtml(accountId)}</p>
+  </div>`;
+
+  const fromName = env.EMAIL_FROM_NAME || 'Mint Sales';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: `${fromName} <${env.EMAIL_FROM}>`,
+      to: [to],
+      reply_to: email || env.EMAIL_FROM,
+      subject: `Website inquiry: ${product} - ${company}`,
+      html,
+      text: `New website inquiry\nName: ${name}\nCompany: ${company}\nEmail: ${email}\nCountry: ${country}\nProduct: ${product}\nQuantity: ${quantity}\nMessage: ${message}\nSource: ${sourceLine}\nCRM account: ${accountId}`,
+      tags: [{ name: 'type', value: 'website_inquiry' }],
+    }),
+  });
+  return res.ok;
+}
+
 async function handleInquiryWebhook(request: Request, env: Env): Promise<Response> {
-  const body = await request.json() as Record<string, unknown>;
-
-  // 从网站询盘表单创建线索
-  const accountId = genId();
-  await env.DB.prepare(
-    `INSERT INTO accounts (id, company_name, country, website, source, lead_score, status)
-     VALUES (?, ?, ?, ?, 'website', 60, 'active')`
-  ).bind(
-    accountId,
-    body.company || body.name || 'Unknown',
-    body.country || null,
-    body.website || null
-  ).run();
-
-  // 创建联系人
-  if (body.email || body.name) {
-    await env.DB.prepare(
-      `INSERT INTO contacts (id, account_id, full_name, email, phone)
-       VALUES (?, ?, ?, ?, ?)`
-    ).bind(genId(), accountId, body.name, body.email, body.phone).run();
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json() as Record<string, unknown>;
+  } catch {
+    return json({ error: 'Invalid JSON' }, 400);
   }
 
-  // 创建商机
-  await env.DB.prepare(
-    `INSERT INTO opportunities (id, account_id, stage_id, title, product_category)
-     VALUES (?, ?, 'stage_new', ?, ?)`
-  ).bind(genId(), accountId, `Website inquiry - ${body.product || 'General'}`, body.product).run();
+  const name = safeString(body.name, 160);
+  const email = safeString(body.email, 240).toLowerCase();
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ error: 'name and a valid email are required' }, 400);
+  }
+  const company = safeString(body.company, 240) || 'Website inquiry';
+  const country = safeString(body.country, 160);
+  const website = safeString(body.website, 300);
+  const phone = safeString(body.phone, 80);
+  const product = safeString(body.product, 240) || 'General inquiry';
+  const attribution = readAttribution(body);
 
-  // 记录活动
-  await env.DB.prepare(
-    `INSERT INTO activities (id, account_id, type, subject, body)
-     VALUES (?, ?, 'inquiry', 'New website inquiry', ?)`
-  ).bind(genId(), accountId, JSON.stringify(body)).run();
+  const existing = await env.DB.prepare(
+    `SELECT c.id AS contact_id, c.account_id
+     FROM contacts c
+     WHERE lower(c.email) = lower(?)
+     ORDER BY c.created_at DESC LIMIT 1`
+  ).bind(email).first() as { contact_id?: string; account_id?: string } | null;
 
-  return json({ received: true, account_id: accountId }, 201);
+  const accountId = existing?.account_id || genId();
+  const contactId = existing?.contact_id || genId();
+  const statements: any[] = [];
+
+  if (existing?.account_id) {
+    statements.push(
+      env.DB.prepare(
+        `UPDATE accounts SET
+           country = COALESCE(NULLIF(?, ''), country),
+           website = COALESCE(NULLIF(?, ''), website),
+           source = CASE WHEN source = 'manual' THEN ? ELSE source END,
+           source_ref = COALESCE(NULLIF(?, ''), source_ref),
+           updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(country, website, attribution.source, attribution.sourceRef, accountId)
+    );
+  } else {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO accounts
+          (id, company_name, country, website, source, source_ref, lead_score, status, tags)
+         VALUES (?, ?, ?, ?, ?, ?, 70, 'active', 'website-inquiry')`
+      ).bind(accountId, company, country || null, website || null, attribution.source, attribution.sourceRef || null)
+    );
+  }
+
+  if (!existing?.contact_id) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO contacts (id, account_id, full_name, email, phone, email_status)
+         VALUES (?, ?, ?, ?, ?, 'unknown')`
+      ).bind(contactId, accountId, name, email, phone || null)
+    );
+  }
+
+  statements.push(
+    env.DB.prepare(
+      `INSERT INTO opportunities (id, account_id, primary_contact_id, stage_id, title, product_category, quantity)
+       VALUES (?, ?, ?, 'stage_new', ?, ?, ?)`
+    ).bind(genId(), accountId, contactId, `Website inquiry - ${product}`, product, safeString(body.quantity, 120) || null),
+    env.DB.prepare(
+      `INSERT INTO activities
+        (id, account_id, contact_id, type, subject, body, direction, metadata)
+       VALUES (?, ?, ?, 'inquiry', 'New website inquiry', ?, 'in', ?)`
+    ).bind(
+      genId(),
+      accountId,
+      contactId,
+      safetyJson({
+        name: safeString(body.name, 160),
+        company,
+        email: safeString(body.email, 240),
+        country,
+        phone,
+        product,
+        product_slug: safeString(body.product_slug, 120),
+        quantity: safeString(body.quantity, 120),
+        message: safeString(body.message, 5000),
+      }),
+      safetyJson({ attribution })
+    ),
+    env.DB.prepare(
+      `INSERT INTO website_events
+        (id, anonymous_id, event_type, channel, page_path, locale, product_slug,
+         source, source_ref, utm_source, utm_medium, utm_campaign, utm_content, utm_term,
+         referrer_host, landing_page, account_id, contact_id, metadata)
+       VALUES (?, ?, 'inquiry', 'form', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      genId(),
+      attribution.anonymousId || null,
+      attribution.pagePath || null,
+      attribution.locale || null,
+      safeString(body.product_slug, 120) || attribution.productSlug || null,
+      attribution.source,
+      attribution.sourceRef || null,
+      attribution.utmSource || null,
+      attribution.utmMedium || null,
+      attribution.utmCampaign || null,
+      attribution.utmContent || null,
+      attribution.utmTerm || null,
+      attribution.referrerHost || null,
+      attribution.landingPage || null,
+      accountId,
+      contactId,
+      safetyJson({ inquiry_id: safeString(body.request_id, 100) })
+    )
+  );
+
+  if (attribution.anonymousId) {
+    statements.push(
+      env.DB.prepare(
+        `UPDATE website_events SET account_id = ?, contact_id = ?
+         WHERE anonymous_id = ? AND account_id IS NULL`
+      ).bind(accountId, contactId, attribution.anonymousId)
+    );
+  }
+
+  await env.DB.batch(statements);
+
+  let emailNotified = false;
+  try {
+    emailNotified = await notifyInquiry(env, body, attribution, accountId);
+  } catch (err) {
+    console.error('Inquiry notification failed', err);
+  }
+
+  return json({
+    received: true,
+    account_id: accountId,
+    contact_id: contactId,
+    email_notified: emailNotified,
+  }, 201);
+}
+
+async function handleContactClick(request: Request, env: Env): Promise<Response> {
+  let body: Record<string, unknown>;
+  try {
+    const text = await request.text();
+    body = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return json({ error: 'Invalid JSON' }, 400);
+  }
+  const channel = safeString(body.channel, 20).toLowerCase();
+  if (!['whatsapp', 'email', 'phone'].includes(channel)) {
+    return json({ error: 'Unsupported channel' }, 400);
+  }
+  const attribution = readAttribution(body);
+  if (attribution.anonymousId) {
+    const recent = await env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM website_events
+       WHERE anonymous_id = ? AND created_at >= datetime('now', '-1 minute')`
+    ).bind(attribution.anonymousId).first() as { count?: number } | null;
+    if ((recent?.count || 0) >= 30) {
+      return json({ error: 'Too many events' }, 429);
+    }
+  }
+
+  const linked = attribution.anonymousId
+    ? await env.DB.prepare(
+        `SELECT account_id, contact_id FROM website_events
+         WHERE anonymous_id = ? AND contact_id IS NOT NULL
+         ORDER BY created_at DESC LIMIT 1`
+      ).bind(attribution.anonymousId).first() as { account_id?: string; contact_id?: string } | null
+    : null;
+
+  const statements: any[] = [
+    env.DB.prepare(
+      `INSERT INTO website_events
+        (id, anonymous_id, event_type, channel, page_path, locale, product_slug,
+         source, source_ref, utm_source, utm_medium, utm_campaign, utm_content, utm_term,
+         referrer_host, landing_page, account_id, contact_id, metadata)
+       VALUES (?, ?, 'contact_click', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      genId(),
+      attribution.anonymousId || null,
+      channel,
+      attribution.pagePath || null,
+      attribution.locale || null,
+      attribution.productSlug || null,
+      attribution.source,
+      attribution.sourceRef || null,
+      attribution.utmSource || null,
+      attribution.utmMedium || null,
+      attribution.utmCampaign || null,
+      attribution.utmContent || null,
+      attribution.utmTerm || null,
+      attribution.referrerHost || null,
+      attribution.landingPage || null,
+      linked?.account_id || null,
+      linked?.contact_id || null,
+      safetyJson({ target: safeString(body.target, 500) })
+    )
+  ];
+
+  if (linked?.account_id) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO activities
+          (id, account_id, contact_id, type, subject, body, direction, metadata)
+         VALUES (?, ?, ?, 'contact_click', ?, ?, 'in', ?)`
+      ).bind(
+        genId(),
+        linked.account_id,
+        linked.contact_id || null,
+        `Website ${channel} click`,
+        attribution.pagePath || '',
+        safetyJson({ channel, attribution })
+      )
+    );
+  }
+
+  await env.DB.batch(statements);
+  return json({ recorded: true, linked: Boolean(linked?.contact_id) }, 202);
+}
+
+function safetyJson(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return '{}';
+  }
 }
 
 // --- Scheduled handler (Cron: 每小时检查并发送到期邮件序列步骤) ---
