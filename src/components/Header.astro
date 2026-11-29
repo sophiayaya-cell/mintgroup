@@ -12,7 +12,10 @@ const t = UI[locale];
 const pathname = Astro.url.pathname;
 const segs = pathname.split('/').filter(Boolean); // e.g. ['zh','about']
 const rest = segs.slice(1).join('/');
-const switchTo = (code: string) => '/' + code + (rest ? '/' + rest : '');
+const englishOnlyResource =
+  locale === 'en' && (rest.startsWith('applications') || rest.startsWith('guides'));
+const switchTo = (code: string) =>
+  englishOnlyResource ? `/${code}/` : '/' + code + (rest ? '/' + rest : '');
 
 const languages = [
   { code: 'zh', label: '中文' },
@@ -33,6 +36,12 @@ const nav = [
   { href: `/${locale}/`, label: t.home },
   { href: `/${locale}/about`, label: t.about },
   { href: `/${locale}/products`, label: t.products },
+  ...(locale === 'en'
+    ? [
+        { href: '/en/applications', label: 'Applications' },
+        { href: '/en/guides', label: 'Guides' },
+      ]
+    : []),
   { href: `/${locale}/news`, label: LABELS[locale].news },
   { href: `/${locale}/contact`, label: t.contact },
 ];
@@ -43,7 +52,7 @@ const isActive = (href: string) =>
 <header class="site-header">
   <div class="container header-inner">
     <a href={`/${locale}/`} class="brand">
-      <img src="/mint-logo-orig.png" alt="MINT" />
+      <img src="/mint-logo-300.webp" alt="MINT" width="300" height="373" decoding="async" />
       <span>{shortName}</span>
     </a>
 
@@ -245,7 +254,7 @@ const isActive = (href: string) =>
     border-color: var(--primary);
   }
 
-  @media (min-width: 820px) {
+  @media (min-width: 1020px) {
     .desktop-nav {
       display: flex;
     }

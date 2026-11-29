@@ -16,7 +16,7 @@ const L = LABELS[locale];
 <BaseLayout locale={locale} title={L.news}>
   <section>
     <div class="container" style="max-width:880px;">
-      <h2 class="section-title">{L.latestNews}</h2>
+      <h1 class="section-title">{L.latestNews}</h1>
       <div style="display:grid;gap:18px;margin-top:28px;">
         {NEWS.map((a) => {
           const n = pick(a.i18n, locale);
