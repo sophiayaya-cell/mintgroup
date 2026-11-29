@@ -1,5 +1,5 @@
-// 产品页 FAQ 结构化数据（GEO / 富媒体搜索结果核心）
-// 全 11 语种均已补全（中 / 英 / 西 / 阿 / 德 / 法 / 日 / 韩 / 俄 / 越 / 葡）
+// 产品页 FAQ 数据。缺少对应语种时由 pick() 回退英文，
+// 页面必须渲染相同的可见问答，结构化数据才会符合搜索引擎规则。
 type LText = { zh: string; en: string; vi: string; pt: string };
 
 export const PRODUCT_FAQ: { q: LText; a: LText }[] = [
@@ -39,10 +39,10 @@ export const PRODUCT_FAQ: { q: LText; a: LText }[] = [
       pt: 'Quais certificações seus produtos possuem?',
     },
     a: {
-      zh: '我们的生产体系通过 ISO 9001 等质量管理认证，产品可按目标市场要求提供相应检测报告。具体认证以实际为准（待补充完整清单）。',
-      en: 'Our production system is certified under ISO 9001 and related quality management standards; product test reports can be provided per target-market requirements. The full certificate list is to be confirmed.',
-      vi: 'Hệ thống sản xuất của chúng tôi đạt chứng nhận quản lý chất lượng ISO 9001 và các tiêu chuẩn liên quan; báo cáo kiểm nghiệm sản phẩm có thể cung cấp theo yêu cầu thị trường đích. Danh sách chứng nhận đầy đủ sẽ được xác nhận sau.',
-      pt: 'Nosso sistema de produção é certificado sob a ISO 9001 e padrões relacionados de gestão da qualidade; laudos de teste podem ser fornecidos conforme os requisitos do mercado-alvo. A lista completa de certificados será confirmada.',
+      zh: '请告知目标市场和产品用途，我们会在报价前确认当前有效的质量管理文件、检测报告及适用认证。',
+      en: 'Tell us the destination market and intended application. We will confirm the currently valid quality-management documents, test reports and applicable certifications before quotation.',
+      vi: 'Vui lòng cho biết thị trường đích và mục đích sử dụng. Chúng tôi sẽ xác nhận tài liệu quản lý chất lượng, báo cáo kiểm nghiệm và chứng nhận áp dụng trước khi báo giá.',
+      pt: 'Informe o mercado de destino e a aplicação. Confirmaremos os documentos válidos de gestão da qualidade, laudos de ensaio e certificações aplicáveis antes da cotação.',
     },
   },
   {

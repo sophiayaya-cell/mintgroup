@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import {
+  EN_APPLICATION_PAGES,
+  EN_GUIDE_PAGES,
+  EN_PRODUCT_DETAILS,
+} from '../../../data/english-seo';
+
+export function getStaticPaths() {
+  return EN_GUIDE_PAGES.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+const products = page.relatedProducts
+  .map((slug) => ({ slug, detail: EN_PRODUCT_DETAILS[slug] }))
+  .filter((item) => Boolean(item.detail));
+const applications = page.relatedApplications
+  .map((slug) => EN_APPLICATION_PAGES.find((item) => item.slug === slug))
+  .filter((item): item is (typeof EN_APPLICATION_PAGES)[number] => Boolean(item));
+---
+
+<BaseLayout
+  locale="en"
+  title={page.title}
+  description={page.seoDescription}
+  type="article"
+  alternateLocales={['en']}
+>
+  <section>
+    <div class="container content-shell">
+      <a class="back-link" href="/en/guides/">← All buying guides</a>
+      <header class="article-header">
+        <span>BUYING GUIDE</span>
+        <h1>{page.title}</h1>
+        <p>{page.intro}</p>
+      </header>
+
+      <nav class="article-toc" aria-label="On this page">
+        <strong>On this page</strong>
+        {page.sections.map((section, index) => (
+          <a href={`#section-${index + 1}`}>{section.heading}</a>
+        ))}
+      </nav>
+
+      {page.sections.map((section, index) => (
+        <article class="content-section" id={`section-${index + 1}`}>
+          <h2>{section.heading}</h2>
+          {section.body.map((paragraph) => <p>{paragraph}</p>)}
+          {section.bullets && (
+            <ul>{section.bullets.map((item) => <li>{item}</li>)}</ul>
+          )}
+        </article>
+      ))}
+
+      <section class="related-section">
+        <h2>Relevant nonwoven materials</h2>
+        <div class="related-grid">
+          {products.map((item) => (
+            <a href={`/en/products/${item.slug}/`}>
+              <strong>{item.detail.name}</strong>
+              <span>{item.detail.tagline}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {applications.length > 0 && (
+        <section class="related-section">
+          <h2>Related applications</h2>
+          <div class="guide-links">
+            {applications.map((application) => (
+              <a href={`/en/applications/${application.slug}/`}>{application.title} →</a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div class="project-cta">
+        <div>
+          <strong>Turn your requirement into a quotation brief</strong>
+          <p>Share the end product, GSM, width, finish, sample quantity and target market.</p>
+        </div>
+        <a class="btn" href="/en/contact/">Request a quote</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .content-shell { max-width: 900px; }
+  .back-link { color: var(--primary); font-weight: 650; }
+  .article-header { margin: 28px 0 30px; }
+  .article-header > span { color: var(--primary); font-size: .78rem; font-weight: 700; letter-spacing: .12em; }
+  .article-header h1 { margin: 8px 0 15px; font-size: clamp(2rem, 5vw, 3rem); color: var(--primary-dark); }
+  .article-header p { margin: 0; font-size: 1.12rem; line-height: 1.8; color: var(--muted); }
+  .article-toc {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+    padding: 16px 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; font-size: .9rem;
+  }
+  .article-toc a { color: var(--primary-dark); }
+  .content-section { margin-top: 42px; scroll-margin-top: 84px; }
+  .content-section h2, .related-section h2 { margin: 0 0 14px; color: var(--primary-dark); }
+  .content-section p { font-size: 1.04rem; line-height: 1.85; }
+  .content-section ul { display: grid; gap: 8px; color: var(--muted); padding-inline-start: 22px; }
+  .related-section { margin-top: 48px; }
+  .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .related-grid a, .guide-links a {
+    display: flex; flex-direction: column; gap: 5px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .related-grid strong { color: var(--primary-dark); }
+  .related-grid span { color: var(--muted); font-size: .92rem; }
+  .guide-links { display: grid; gap: 8px; }
+  .guide-links a { color: var(--primary-dark); font-weight: 650; }
+  .project-cta {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    margin-top: 48px; padding: 25px; border: 1px solid var(--border);
+    border-radius: var(--radius); background: #eaf3ee;
+  }
+  .project-cta p { margin: 4px 0 0; color: var(--muted); }
+  @media (max-width: 760px) {
+    .related-grid { grid-template-columns: 1fr; }
+    .project-cta { align-items: flex-start; flex-direction: column; }
+  }
+</style>

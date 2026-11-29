@@ -1,6 +1,7 @@
 ---
 import { UI, type Locale } from '../i18n/ui';
 import { SITE } from '../consts';
+import { CONTACT } from '../data/contact';
 
 interface Props {
   locale?: Locale;
@@ -11,8 +12,52 @@ const t = UI[locale];
 const year = new Date().getFullYear();
 ---
 <footer style="background:var(--surface);border-top:1px solid var(--border);padding:40px 0;margin-top:40px;">
-  <div class="container" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;color:var(--muted);font-size:.9rem;">
-    <span>{SITE[locale].name}</span>
-    <span>© {year} {author} · {t.rights}</span>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <strong>{SITE[locale].name}</strong>
+        <p>{locale === 'en' ? 'Nonwoven fabrics, medical care pads and OEM supply from Zibo, China.' : t.introText}</p>
+      </div>
+      {locale === 'en' && (
+        <div>
+          <strong>Buyer resources</strong>
+          <a href="/en/applications/">Applications</a>
+          <a href="/en/guides/">Buying guides</a>
+          <a href="/en/products/">Products</a>
+        </div>
+      )}
+      <div>
+        <strong>Contact</strong>
+        <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+        <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}>{CONTACT.phone}</a>
+        <a href={`https://www.facebook.com/${CONTACT.facebook}`} target="_blank" rel="noopener">{CONTACT.facebookName}</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© {year} {author}</span>
+      <span>{t.rights}</span>
+    </div>
   </div>
 </footer>
+
+<style>
+  .footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, .8fr));
+    gap: 28px;
+    color: var(--muted);
+    font-size: .9rem;
+  }
+  .footer-grid > div { display: flex; flex-direction: column; gap: 7px; }
+  .footer-grid strong { color: var(--text); }
+  .footer-grid p { margin: 0; max-width: 360px; }
+  .footer-grid a:hover { color: var(--primary); }
+  .footer-bottom {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
+    margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: .82rem;
+  }
+  @media (max-width: 700px) {
+    .footer-grid { grid-template-columns: 1fr; gap: 20px; }
+  }
+</style>

@@ -17,6 +17,8 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
+      // `/` 在生产环境由 Pages Functions 301 到 `/zh/`，不再作为可收录页面。
+      filter: (page) => page !== 'https://www.mint-gp.com/',
       i18n: {
         defaultLocale: 'zh',
         locales: {
@@ -30,4 +32,7 @@ export default defineConfig({
   server: {
     port: 4321,
   },
+  vite: process.env.MINT_VITE_CACHE_DIR
+    ? { cacheDir: process.env.MINT_VITE_CACHE_DIR }
+    : undefined,
 });

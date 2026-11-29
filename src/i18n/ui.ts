@@ -13,6 +13,7 @@ export const UI = {
     switchLabel: 'EN',
     language: '语言',
 
+    seoTitle: '无纺布与卫生用品制造商｜OEM/ODM',
     heroTitle: '自然呵护 · 净在点滴',
     heroSubtitle: '淄博鹏旭卫生用品有限公司<br/>专注高品质卫生用品',
     ctaProducts: '查看产品',
@@ -46,6 +47,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Language',
 
+    seoTitle: 'Nonwoven Fabric Manufacturer for Hygiene & Medical',
     heroTitle: 'Pure Care · Naturally Delivered',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Quality Hygiene Products',
     ctaProducts: 'View Products',
@@ -79,6 +81,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Idioma',
 
+    seoTitle: 'Fabricante de tela no tejida para higiene y uso médico',
     heroTitle: 'Cuidado puro · naturalmente entregado',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Productos de higiene de calidad',
     ctaProducts: 'Ver productos',
@@ -112,6 +115,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'اللغة',
 
+    seoTitle: 'مصنّع أقمشة غير منسوجة للعناية الصحية والاستخدام الطبي',
     heroTitle: 'عناية نقية · تُقدَّم طبيعياً',
     heroSubtitle: 'شركة زيبو مينت للمنتجات الصحية ذ.م.م<br/>منتجات صحية عالية الجودة',
     ctaProducts: 'استعرض المنتجات',
@@ -145,6 +149,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Sprache',
 
+    seoTitle: 'Hersteller von Vliesstoffen für Hygiene und Medizin',
     heroTitle: 'Reine Pflege · auf natürliche Weise',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Hochwertige Hygieneprodukte',
     ctaProducts: 'Produktübersicht',
@@ -178,6 +183,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Langue',
 
+    seoTitle: 'Fabricant de non-tissés pour l’hygiène et le médical',
     heroTitle: 'Soin pur · naturellement vôtre',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Produits d\'hygiène de qualité',
     ctaProducts: 'Voir les produits',
@@ -211,6 +217,7 @@ export const UI = {
     switchLabel: '中文',
     language: '言語',
 
+    seoTitle: '衛生・医療向け不織布メーカー',
     heroTitle: 'ピュアケア · 自然に輝く',
     heroSubtitle: '淄博 MINT 衛生用品有限公司<br/>高品質衛生用品',
     ctaProducts: '製品を見る',
@@ -244,6 +251,7 @@ export const UI = {
     switchLabel: '中文',
     language: '언어',
 
+    seoTitle: '위생 및 의료용 부직포 제조사',
     heroTitle: '순수한 케어 · 자연스럽게',
     heroSubtitle: '더보팽서위생용품유한회사<br/>고품질 위생용품',
     ctaProducts: '제품 보기',
@@ -277,6 +285,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Язык',
 
+    seoTitle: 'Производитель нетканых материалов для гигиены и медицины',
     heroTitle: 'Чистый уход · Природное совершенство',
     heroSubtitle: 'ООО ЦЗИБО МИНТ ГИДЖИН ПРОДАКТС<br/>Качественная гигиеническая продукция',
     ctaProducts: 'Смотреть продукцию',
@@ -310,6 +319,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Ngôn ngữ',
 
+    seoTitle: 'Nhà sản xuất vải không dệt cho sản phẩm vệ sinh và y tế',
     heroTitle: 'Chăm sóc thuần khiết · Tự nhiên trao gửi',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Sản phẩm vệ sinh chất lượng cao',
     ctaProducts: 'Xem sản phẩm',
@@ -343,6 +353,7 @@ export const UI = {
     switchLabel: '中文',
     language: 'Idioma',
 
+    seoTitle: 'Fabricante de tecido não tecido para higiene e uso médico',
     heroTitle: 'Cuidado puro · entregue naturalmente',
     heroSubtitle: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.<br/>Produtos de higiene de qualidade',
     ctaProducts: 'Ver produtos',

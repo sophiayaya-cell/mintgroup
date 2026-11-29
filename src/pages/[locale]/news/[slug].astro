@@ -18,8 +18,21 @@ const { locale, article } = Astro.props;
 const t = UI[locale];
 const L = LABELS[locale];
 const n = pick(article.i18n, locale);
+const articleDescription = `${L.news}: ${n.title}. ${n.excerpt}`;
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: n.title,
+  description: n.excerpt,
+  datePublished: article.date,
+  dateModified: article.date,
+  mainEntityOfPage: new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).toString(),
+  author: { '@type': 'Organization', name: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.' },
+  publisher: { '@type': 'Organization', name: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.' },
+};
 ---
-<BaseLayout locale={locale} title={n.title} description={n.excerpt} type="article">
+<BaseLayout locale={locale} title={`${L.news}: ${n.title}`} description={articleDescription} type="article">
+  <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
   <section>
     <div class="container" style="max-width:760px;">
       <a href={`/${locale}/news`} style="color:var(--primary);font-weight:600;">← {L.allNews}</a>

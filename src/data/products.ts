@@ -54,6 +54,55 @@ interface RawProductFile {
 
 type Locale = keyof I18n<unknown>;
 
+// SEO 与产品命名修正：旧机翻数据把 SMS 和 Spunbond 在多语种中翻成了同一个名称。
+// 这里仅覆盖页面展示名，不改变 CMS 中的产品说明与规格，后续可在后台继续编辑。
+const PRODUCT_NAME_OVERRIDES: Record<string, Partial<Record<Locale, string>>> = {
+  'sms-nonwoven-fabric': {
+    zh: 'SMS 无纺布',
+    en: 'SMS Nonwoven Fabric',
+    es: 'Tela no tejida SMS',
+    ar: 'قماش غير منسوج SMS',
+    de: 'SMS-Vliesstoff',
+    fr: 'Non-tissé SMS',
+    ja: 'SMS不織布',
+    ko: 'SMS 부직포',
+    ru: 'Нетканый материал SMS',
+    vi: 'Vải không dệt SMS',
+    pt: 'Tecido não tecido SMS',
+  },
+  'spunbond-non-woven-fabric': {
+    zh: '纺粘无纺布',
+    en: 'Spunbond Nonwoven Fabric',
+    es: 'Tela no tejida Spunbond',
+    ar: 'قماش سبونبوند غير منسوج',
+    de: 'Spinnvliesstoff',
+    fr: 'Non-tissé Spunbond',
+    ja: 'スパンボンド不織布',
+    ko: '스펀본드 부직포',
+    ru: 'Нетканый материал Spunbond',
+    vi: 'Vải không dệt Spunbond',
+    pt: 'Tecido não tecido Spunbond',
+  },
+  'laminated-nonwoven-fabric': {
+    zh: '淋膜无纺布',
+    en: 'Laminated Nonwoven Fabric',
+    es: 'Tela no tejida laminada',
+    ar: 'قماش غير منسوج مغلف',
+    de: 'Laminierter Vliesstoff',
+    fr: 'Non-tissé stratifié',
+    ja: 'ラミネート不織布',
+    ko: '라미네이트 부직포',
+    ru: 'Ламинированный нетканый материал',
+    vi: 'Vải không dệt tráng màng',
+    pt: 'Tecido não tecido laminado',
+  },
+  'medical-care-pads': {
+    de: 'Medizinische Pflegeunterlagen',
+    fr: 'Alèses médicales',
+    ru: 'Медицинские впитывающие пеленки',
+  },
+};
+
 // 构建前机翻脚本生成的合并侧车（content/products 仅中文源 + 机翻补齐）。
 // 缺失语种用侧车补，绝不覆盖用户在后台手填的内容。无 KEY 时侧车为空，走回退。
 // 注意：用 process.cwd() 解析而非 import.meta.url —— Astro 构建时会把本模块打包，
@@ -91,6 +140,16 @@ export const PRODUCTS: Product[] = Object.values(modules)
       for (const [loc, t] of Object.entries(extra)) {
         if (!i18n[loc as Locale]) {
           i18n[loc as Locale] = { ...t, specs: normalizeSpecs(t.specs as RawSpec[]) };
+        }
+      }
+    }
+
+    const nameOverrides = PRODUCT_NAME_OVERRIDES[f.slug];
+    if (nameOverrides) {
+      for (const [loc, name] of Object.entries(nameOverrides)) {
+        const target = i18n[loc as Locale] ?? i18n.en;
+        if (target && name) {
+          i18n[loc as Locale] = { ...target, name };
         }
       }
     }
