@@ -1,4 +1,5 @@
-/ https://www.mint-gp.com/zh/ 301
+/ https://www.mint-gp.com/en/ 301
+
 
 /zh https://www.mint-gp.com/zh/ 301
 /en https://www.mint-gp.com/en/ 301
@@ -12,6 +13,7 @@
 /vi https://www.mint-gp.com/vi/ 301
 /pt https://www.mint-gp.com/pt/ 301
 
+
 /zh/about https://www.mint-gp.com/zh/about/ 301
 /en/about https://www.mint-gp.com/en/about/ 301
 /es/about https://www.mint-gp.com/es/about/ 301
@@ -22,7 +24,8 @@
 /ko/about https://www.mint-gp.com/ko/about/ 301
 /ru/about https://www.mint-gp.com/ru/about/ 301
 /vi/about https://www.mint-gp.com/vi/about/ 301
-/pt/about https://www.mint-gp.com/pt/about/ 301
+/pt https://www.mint-gp.com/pt/about/ 301
+
 
 /zh/products https://www.mint-gp.com/zh/products/ 301
 /en/products https://www.mint-gp.com/en/products/ 301
@@ -34,7 +37,8 @@
 /ko/products https://www.mint-gp.com/ko/products/ 301
 /ru/products https://www.mint-gp.com/ru/products/ 301
 /vi/products https://www.mint-gp.com/vi/products/ 301
-/pt/products https://www.mint-gp.com/pt/products/ 301
+/pt https://www.mint-gp.com/pt/products/ 301
+
 
 /zh/news https://www.mint-gp.com/zh/news/ 301
 /en/news https://www.mint-gp.com/en/news/ 301
@@ -46,7 +50,8 @@
 /ko/news https://www.mint-gp.com/ko/news/ 301
 /ru/news https://www.mint-gp.com/ru/news/ 301
 /vi/news https://www.mint-gp.com/vi/news/ 301
-/pt/news https://www.mint-gp.com/pt/news/ 301
+/pt https://www.mint-gp.com/pt/news/ 301
+
 
 /zh/contact https://www.mint-gp.com/zh/contact/ 301
 /en/contact https://www.mint-gp.com/en/contact/ 301
@@ -58,7 +63,8 @@
 /ko/contact https://www.mint-gp.com/ko/contact/ 301
 /ru/contact https://www.mint-gp.com/ru/contact/ 301
 /vi/contact https://www.mint-gp.com/vi/contact/ 301
-/pt/contact https://www.mint-gp.com/pt/contact/ 301
+/pt https://www.mint-gp.com/pt/contact/ 301
+
 
 /en/applications https://www.mint-gp.com/en/applications/ 301
 /en/guides https://www.mint-gp.com/en/guides/ 301
