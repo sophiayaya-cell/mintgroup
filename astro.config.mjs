@@ -9,7 +9,7 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://www.mint-gp.com',
   i18n: {
-    defaultLocale: 'zh',
+    defaultLocale: 'en',
     locales: ['zh', 'en', 'es', 'ar', 'de', 'fr', 'ja', 'ko', 'ru', 'vi', 'pt'],
     routing: {
       prefixDefaultLocale: true,
@@ -17,10 +17,10 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      // `/` 在生产环境由 Pages Functions 301 到 `/zh/`，不再作为可收录页面。
+      // `/` 在生产环境由 Pages Functions 301 到 `/en/`，不再作为可收录页面。
       filter: (page) => page !== 'https://www.mint-gp.com/',
       i18n: {
-        defaultLocale: 'zh',
+        defaultLocale: 'en',
         locales: {
           zh: 'zh', en: 'en', es: 'es', ar: 'ar',
           de: 'de', fr: 'fr', ja: 'ja', ko: 'ko', ru: 'ru',
