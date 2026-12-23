@@ -30,13 +30,15 @@ const catBtnStyle = (active: boolean) =>
     active ? 'var(--primary)' : 'transparent'
   };color:${active ? '#fff' : 'var(--primary)'};border-radius:999px;padding:6px 16px;font-size:.9rem;transition:all .15s ease;`;
 
+const priority = ['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric'];
+const orderedProducts = locale === 'en' ? [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);}) : PRODUCTS;
 const responsiveProductImage = (path: string, width: 480 | 960) =>
   path.replace(/\.(jpe?g|png)$/i, `-${width}.webp`);
 ---
 
 <section>
   <div class="container">
-    <h1 class="section-title">{t.productsTitle}</h1>
+    <h1 class="section-title">{locale === 'en' ? 'Nonwoven Fabric Products — Spunbond, Laminated & SMS Rolls' : t.productsTitle}</h1>
     <p style="max-width:720px;margin:0 auto 26px;text-align:center;color:var(--muted);">
       {locale === 'en'
         ? 'Explore spunbond, SMS, laminated and agricultural nonwoven fabrics, plus medical care pads for OEM and private-label programs.'
@@ -56,7 +58,7 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
       {
-        PRODUCTS.map((p, index) => {
+        orderedProducts.map((p, index) => {
           const pi = pick(p.i18n, locale);
           return (
             <a

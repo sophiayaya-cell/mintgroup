@@ -148,10 +148,14 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     name: 'Laminated Nonwoven Fabric',
     tagline: 'Water-resistant, breathable and printable laminates for demanding disposable products.',
     seoDescription:
-      'Custom laminated nonwoven fabric with microporous film for medical drapes, floor protection, packaging and protective products. Discuss waterproofing and breathability.',
+      'PE-laminated nonwoven fabric for hygiene backsheets, underpad barrier layers, medical drapes and protective products. Breathable or standard film options.',
     summary:
       'Laminated nonwoven combines a nonwoven substrate with a functional film or coating. The construction can provide improved liquid resistance, dimensional stability and surface performance while retaining flexibility for converting, printing and fabrication.',
     applications: [
+      {
+        title: 'Hygiene backsheet & underpad barrier layer',
+        text: 'PE-laminated spunbond for diaper and sanitary napkin backsheets and underpad waterproof layers. Breathable or standard PE film, printable surface and stable lamination strength for high-speed converting lines.',
+      },
       {
         title: 'Medical drapes and protection',
         text: 'Liquid-resistant layers for surgical drapes, procedure covers and selected protective products.',
@@ -191,6 +195,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       { label: 'Function', value: 'Water-resistant or microporous breathable options' },
     ],
     relatedApplications: [
+      'hygiene-product-nonwoven',
       'medical-protective-nonwoven',
       'packaging-industrial-nonwoven',
       'agricultural-nonwoven-fabric',

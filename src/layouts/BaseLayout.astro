@@ -29,7 +29,7 @@ const {
 } = Astro.props;
 const t = UI[locale];
 const siteName = SITE[locale].name;
-const rawPageTitle = title ? `${title} · ${SITE[locale].shortName}` : siteName;
+const rawPageTitle = title ? (title.length > 48 ? title : `${title} · ${SITE[locale].shortName}`) : siteName;
 const pageTitle = (() => {
   if (rawPageTitle.length <= 66) return rawPageTitle;
   const shortened = rawPageTitle.slice(0, 65);
@@ -199,5 +199,6 @@ const orgJsonLd = {
       <slot />
     </main>
     <Footer locale={locale} author={AUTHOR} />
+    <a href="https://wa.me/8618053308111?text=Hello%20Sophia%2C%20I%27m%20interested%20in%20your%20nonwoven%20rolls.%20Please%20share%20specs%20and%20pricing." target="_blank" rel="noopener" aria-label="Chat on WhatsApp" style="position:fixed;right:18px;bottom:18px;z-index:60;background:#25D366;color:#fff;border-radius:999px;padding:12px 18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.22);">WhatsApp</a>
   </body>
 </html>
