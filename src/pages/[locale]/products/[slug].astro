@@ -53,20 +53,8 @@ const relatedGuides =
         .filter((page): page is (typeof EN_GUIDE_PAGES)[number] => Boolean(page))
     : [];
 
-// 结构化数据：Product（富媒体搜索结果）+ FAQ（GEO / AI 概览直接引用）
-const productJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: displayName,
-  description: english?.summary ?? p.description,
-  url: pageUrl,
-  image: product.image
-    ? [new URL(responsiveProductImage(product.image, 960), origin).toString()]
-    : undefined,
-  sku: product.slug,
-  category: product.category,
-  brand: { '@type': 'Brand', name: SITE[locale].name },
-};
+// 结构化数据：仅 FAQPage（与页面可见问答一致）。Product schema 因无公开价格/评分/库存，
+// 会触发 Search Console 富媒体结果警告且不得编造，故不输出。
 const faqJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
@@ -78,7 +66,6 @@ const faqJsonLd = {
 };
 ---
 <BaseLayout locale={locale} title={displayName} description={displayDescription} type="product">
-  <script type="application/ld+json" set:html={JSON.stringify(productJsonLd)} />
   <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
   <section>
     <div class="container" style="max-width:880px;">
@@ -175,7 +162,7 @@ const faqJsonLd = {
         ))}
       </div>
 
-      {relatedApplications.length > 0 && (
+      {(relatedApplications.length > 0 || relatedGuides.length > 0) && (
         <>
           <h2 class="section-title" style="text-align:left;margin-top:48px;">{L.relatedResources}</h2>
           <div class="related-links">
