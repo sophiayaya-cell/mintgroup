@@ -3,7 +3,7 @@ import { UI, type Locale } from '../i18n/ui';
 import { LABELS } from '../i18n/labels';
 import { pick } from '../i18n/util';
 import { translateCategory } from '../i18n/categories';
-import { PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
+import { PRODUCTS, PRODUCT_CATEGORIES, PRODUCT_GROUP_ORDER, productGroup } from '../data/products';
 
 interface Props {
   locale: Locale;
@@ -31,7 +31,12 @@ const catBtnStyle = (active: boolean) =>
   };color:${active ? '#fff' : 'var(--primary)'};border-radius:999px;padding:6px 16px;font-size:.9rem;transition:all .15s ease;`;
 
 const priority = ['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric'];
-const orderedProducts = locale === 'en' ? [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);}) : PRODUCTS;
+const orderedProducts = [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);});
+const groupLabels: Record<string, Record<Locale,string>> = {
+  fabric: {zh:'布料',en:'Nonwoven Fabric Rolls',es:'Rollos de tela no tejida',ar:'لفائف قماش غير منسوج',de:'Vliesstoff-Rollen',fr:'Rouleaux de non-tissé',ja:'不織布ロール',ko:'부직포 롤',ru:'Рулоны нетканого материала',vi:'Cuộn vải không dệt',pt:'Rolos de tecido não tecido'},
+  hygiene: {zh:'卫生用品',en:'Hygiene Products',es:'Productos de higiene',ar:'منتجات النظافة',de:'Hygieneprodukte',fr:"Produits d'hygiène",ja:'衛生用品',ko:'위생용품',ru:'Гигиенические изделия',vi:'Sản phẩm vệ sinh',pt:'Produtos de higiene'},
+};
+const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels[g][locale]??groupLabels[g].en,items:orderedProducts.filter((p)=>productGroup(p)===g)})).filter((g)=>g.items.length>0);
 const responsiveProductImage = (path: string, width: 480 | 960) =>
   path.replace(/\.(jpe?g|png)$/i, `-${width}.webp`);
 ---
@@ -56,9 +61,12 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
       )
     }
 
+    {groupedProducts.map((section) => (
+    <div data-product-group={section.group} style="margin-bottom:36px;">
+      <h2 style="color:var(--primary-dark);margin:0 0 16px;">{section.label}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
       {
-        orderedProducts.map((p, index) => {
+        section.items.map((p, index) => {
           const pi = pick(p.i18n, locale);
           return (
             <a
@@ -96,6 +104,8 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
         })
       }
     </div>
+    </div>
+    ))}
 
     {locale === 'en' && (
       <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:34px;">
@@ -125,6 +135,10 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
           const cat = card.dataset.category || '';
           const show = filter === '*' || cat === filter;
           card.style.display = show ? '' : 'none';
+        });
+        document.querySelectorAll<HTMLElement>('[data-product-group]').forEach((sec) => {
+          const anyVisible = Array.from(sec.querySelectorAll<HTMLElement>('a[data-category]')).some((c)=>c.style.display!=='none');
+          sec.style.display = anyVisible ? '' : 'none';
         });
       });
     });

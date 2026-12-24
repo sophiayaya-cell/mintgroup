@@ -158,6 +158,18 @@ export const PRODUCTS: Product[] = Object.values(modules)
   })
   .sort((a, b) => a.slug.localeCompare(b.slug));
 
+// 产品分层：布料（纺粘/淋膜/SMS）在前，卫生用品成品在后。
+// 优先按 slug 判定（现有 category 有占位错位），未知 slug 再按 category 兜底。
+export type ProductGroup = 'fabric' | 'hygiene';
+const FABRIC_SLUGS = new Set(['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric']);
+const HYGIENE_SLUGS = new Set(['baby-diapers','adult-incontinence','medical-care-pads']);
+export function productGroup(p: Product): ProductGroup {
+  if (FABRIC_SLUGS.has(p.slug)) return 'fabric';
+  if (HYGIENE_SLUGS.has(p.slug)) return 'hygiene';
+  return /nonwoven fabric/i.test(p.category ?? '') ? 'fabric' : 'hygiene';
+}
+export const PRODUCT_GROUP_ORDER: ProductGroup[] = ['fabric','hygiene'];
+
 // 去重后的分类列表（供产品页筛选使用；相同 category 字符串自动归为一类）
 export const PRODUCT_CATEGORIES: string[] = Array.from(
   new Set(PRODUCTS.map((p) => p.category).filter((c): c is string => Boolean(c)))
