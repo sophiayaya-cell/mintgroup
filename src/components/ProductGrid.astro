@@ -3,7 +3,7 @@ import { UI, type Locale } from '../i18n/ui';
 import { LABELS } from '../i18n/labels';
 import { pick } from '../i18n/util';
 import { translateCategory } from '../i18n/categories';
-import { PRODUCTS, PRODUCT_CATEGORIES } from '../data/products';
+import { PRODUCTS, PRODUCT_CATEGORIES, PRODUCT_GROUP_ORDER, APPLICATION_ORDER, productGroup, productApplication } from '../data/products';
 
 interface Props {
   locale: Locale;
@@ -31,7 +31,18 @@ const catBtnStyle = (active: boolean) =>
   };color:${active ? '#fff' : 'var(--primary)'};border-radius:999px;padding:6px 16px;font-size:.9rem;transition:all .15s ease;`;
 
 const priority = ['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric'];
-const orderedProducts = locale === 'en' ? [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);}) : PRODUCTS;
+const orderedProducts = [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);});
+const groupLabels: Record<string, Record<Locale,string>> = {
+  fabric: {zh:'布料',en:'Nonwoven Fabric Rolls',es:'Rollos de tela no tejida',ar:'لفائف قماش غير منسوج',de:'Vliesstoff-Rollen',fr:'Rouleaux de non-tissé',ja:'不織布ロール',ko:'부직포 롤',ru:'Рулоны нетканого материала',vi:'Cuộn vải không dệt',pt:'Rolos de tecido não tecido'},
+  hygiene: {zh:'卫生用品',en:'Hygiene Products',es:'Productos de higiene',ar:'منتجات النظافة',de:'Hygieneprodukte',fr:"Produits d'hygiène",ja:'衛生用品',ko:'위생용품',ru:'Гигиенические изделия',vi:'Sản phẩm vệ sinh',pt:'Produtos de higiene'},
+};
+const applicationLabels: Record<string, Record<Locale,string>> = {
+  'hygiene-materials': {zh:'卫生用品面层与底膜料',en:'Absorbent hygiene — topsheet & backsheet',es:'Higiene absorbente: capa superior y trasera',ar:'النظافة الماصة: الطبقة العلوية والخلفية',de:'Absorbierende Hygiene: Ober- und Rückseite',fr:'Hygiène absorbante : voile supérieur et fond',ja:'吸収性衛生用品：トップシート・バックシート',ko:'흡수성 위생용품: 탑시트·백시트',ru:'Впитывающая гигиена: верхний и задний слой',vi:'Vệ sinh thấm hút: lớp mặt và lớp đáy',pt:'Higiene absorvente: camada superior e traseira'},
+  'medical-protective': {zh:'医疗与防护',en:'Medical & protective',es:'Médico y protector',ar:'طبي ووقائي',de:'Medizin & Schutz',fr:'Médical et protection',ja:'医療・防護',ko:'의료·보호',ru:'Медицина и защита',vi:'Y tế và bảo hộ',pt:'Médico e proteção'},
+  agriculture: {zh:'农业',en:'Agriculture',es:'Agricultura',ar:'الزراعة',de:'Landwirtschaft',fr:'Agriculture',ja:'農業',ko:'농업',ru:'Сельское хозяйство',vi:'Nông nghiệp',pt:'Agricultura'},
+  'medical-home-care': {zh:'医疗与家庭护理',en:'Medical & home care',es:'Cuidado médico y domiciliario',ar:'الرعاية الطبية والمنزلية',de:'Medizinische und häusliche Pflege',fr:'Soins médicaux et à domicile',ja:'医療・家庭介護',ko:'의료·가정 간호',ru:'Медицинский и домашний уход',vi:'Chăm sóc y tế và tại nhà',pt:'Cuidados médicos e domiciliares'},
+};
+const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels[g][locale]??groupLabels[g].en,applications:APPLICATION_ORDER[g].map((a)=>({application:a,label:applicationLabels[a][locale]??applicationLabels[a].en,items:orderedProducts.filter((p)=>productGroup(p)===g&&productApplication(p)===a)})).filter((a)=>a.items.length>0)})).filter((g)=>g.applications.length>0);
 const responsiveProductImage = (path: string, width: 480 | 960) =>
   path.replace(/\.(jpe?g|png)$/i, `-${width}.webp`);
 ---
@@ -56,9 +67,15 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
       )
     }
 
+    {groupedProducts.map((section) => (
+    <div data-product-group={section.group} style="margin-bottom:36px;">
+      <h2 style="color:var(--primary-dark);margin:0 0 16px;">{section.label}</h2>
+    {section.applications.map((app) => (
+    <div data-product-application={app.application} style="margin-bottom:24px;">
+      <h3 style="color:var(--primary);margin:0 0 12px;font-size:1.05rem;">{app.label}</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
       {
-        orderedProducts.map((p, index) => {
+        app.items.map((p, index) => {
           const pi = pick(p.i18n, locale);
           return (
             <a
@@ -96,6 +113,10 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
         })
       }
     </div>
+    </div>
+    ))}
+    </div>
+    ))}
 
     {locale === 'en' && (
       <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:34px;">
@@ -125,6 +146,14 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
           const cat = card.dataset.category || '';
           const show = filter === '*' || cat === filter;
           card.style.display = show ? '' : 'none';
+        });
+        document.querySelectorAll<HTMLElement>('[data-product-application]').forEach((sec) => {
+          const anyVisible = Array.from(sec.querySelectorAll<HTMLElement>('a[data-category]')).some((c)=>c.style.display!=='none');
+          sec.style.display = anyVisible ? '' : 'none';
+        });
+        document.querySelectorAll<HTMLElement>('[data-product-group]').forEach((sec) => {
+          const anyVisible = Array.from(sec.querySelectorAll<HTMLElement>('a[data-category]')).some((c)=>c.style.display!=='none');
+          sec.style.display = anyVisible ? '' : 'none';
         });
       });
     });
