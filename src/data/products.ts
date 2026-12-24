@@ -170,6 +170,24 @@ export function productGroup(p: Product): ProductGroup {
 }
 export const PRODUCT_GROUP_ORDER: ProductGroup[] = ['fabric','hygiene'];
 
+// 应用小层：按产品主应用归类（依据 english-seo.ts applications 首项/主用途），
+// 每件产品只出现一次，避免列表重复；多用途在详情页 applications 中完整呈现。
+export type ProductApplication = 'hygiene-materials' | 'medical-protective' | 'agriculture' | 'medical-home-care';
+const APPLICATION_BY_SLUG: Record<string, ProductApplication> = {
+  'spunbond-non-woven-fabric': 'hygiene-materials',
+  'laminated-nonwoven-fabric': 'hygiene-materials',
+  'sms-nonwoven-fabric': 'medical-protective',
+  'agricultural-nonwoven-fabric': 'agriculture',
+  'medical-care-pads': 'medical-home-care',
+};
+export function productApplication(p: Product): ProductApplication {
+  return APPLICATION_BY_SLUG[p.slug] ?? (productGroup(p) === 'fabric' ? 'hygiene-materials' : 'medical-home-care');
+}
+export const APPLICATION_ORDER: Record<ProductGroup, ProductApplication[]> = {
+  fabric: ['hygiene-materials', 'medical-protective', 'agriculture'],
+  hygiene: ['medical-home-care'],
+};
+
 // 去重后的分类列表（供产品页筛选使用；相同 category 字符串自动归为一类）
 export const PRODUCT_CATEGORIES: string[] = Array.from(
   new Set(PRODUCTS.map((p) => p.category).filter((c): c is string => Boolean(c)))

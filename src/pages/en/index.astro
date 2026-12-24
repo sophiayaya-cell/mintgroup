@@ -1,14 +1,15 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { UI } from '../../i18n/ui';
-import { PRODUCTS, PRODUCT_GROUP_ORDER, productGroup } from '../../data/products';
+import { PRODUCTS, PRODUCT_GROUP_ORDER, APPLICATION_ORDER, productGroup, productApplication } from '../../data/products';
 import { pick } from '../../i18n/util';
 import { EN_APPLICATION_PAGES, EN_GUIDE_PAGES } from '../../data/english-seo';
 const t = UI.en;
 const priority = ['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric'];
 const orderedProducts = [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);});
 const groupLabels = {fabric:'Nonwoven Fabric Rolls — Spunbond, Laminated & SMS',hygiene:'Hygiene Products'};
-const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels[g],items:orderedProducts.filter((p)=>productGroup(p)===g)})).filter((g)=>g.items.length>0);
+const applicationLabels = {'hygiene-materials':'Absorbent hygiene — topsheet & backsheet','medical-protective':'Medical & protective',agriculture:'Agriculture','medical-home-care':'Medical & home care'};
+const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels[g],applications:APPLICATION_ORDER[g].map((a)=>({application:a,label:applicationLabels[a],items:orderedProducts.filter((p)=>productGroup(p)===g&&productApplication(p)===a)})).filter((a)=>a.items.length>0)})).filter((g)=>g.applications.length>0);
 ---
 <BaseLayout locale="en" title={t.seoTitle}>
   <section style="background:linear-gradient(135deg,#4D966F 0%,#5BAF7D 100%);color:#fff;text-align:center;padding:88px 0;">
@@ -41,8 +42,11 @@ const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels
       {groupedProducts.map((section) => (
       <div data-product-group={section.group} style="margin-bottom:28px;">
         <h3 style="color:var(--primary-dark);margin:0 0 14px;">{section.label}</h3>
+      {section.applications.map((app) => (
+      <div data-product-application={app.application} style="margin-bottom:20px;">
+        <h4 style="color:var(--primary);margin:0 0 10px;">{app.label}</h4>
       <div class="home-card-grid">
-        {section.items.map((product) => {
+        {app.items.map((product) => {
           const item = pick(product.i18n, 'en');
           return (
             <a class="home-card" href={`/en/products/${product.slug}/`}>
@@ -53,6 +57,8 @@ const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels
           );
         })}
       </div>
+      </div>
+      ))}
       </div>
       ))}
     </div>
