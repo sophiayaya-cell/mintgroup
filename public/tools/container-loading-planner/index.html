@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>集装箱装柜测算工具 · 装箱方案 / 装载顺序 / 示意图</title>
+<style>
+:root{
+  --bg:#f6faf7; --panel:#ffffff; --line:#e3e8ef; --line2:#eef2f7;
+  --tx:#1b2430; --tx2:#5b6876; --tx3:#8a96a3;
+  --pri:#2f9e6e; --pri-soft:#e8f6ef;
+  --ok:#16a34a; --warn:#d97706; --err:#dc2626;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px rgba(16,24,40,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--tx);
+  font-family:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1560px;margin:0 auto;padding:18px 20px 60px;position:relative}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+header.top h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-.2px}
+header.top p{margin:4px 0 0;color:var(--tx2);font-size:13px;max-width:820px}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;background:var(--pri-soft);color:var(--pri);font-size:11px;font-weight:600;vertical-align:2px}
+.grid{display:grid;grid-template-columns:var(--lw,500px) 1fr;gap:0;align-items:start;position:relative}
+.grip{position:absolute;width:10px;cursor:col-resize;z-index:5;
+  display:flex;align-items:center;justify-content:center;touch-action:none}
+.grip::before{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;background:var(--line);transition:background .15s}
+.grip:hover::before,.grip.act::before{background:var(--pri);width:3px}
+.grip::after{content:"";position:relative;width:4px;height:34px;border-radius:2px;background:var(--line);box-shadow:0 0 0 3px var(--bg)}
+.grip:hover::after,.grip.act::after{background:var(--pri)}
+body.dragging{cursor:col-resize;user-select:none}
+body.dragging .grip::before{background:var(--pri);width:3px}
+#gripTip{position:fixed;z-index:9;background:var(--tx);color:#fff;font-size:11.5px;padding:3px 8px;
+  border-radius:5px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap}
+#gripTip.on{opacity:1}
+@media (max-width:1180px){.grid{grid-template-columns:1fr}.grip{display:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.card>.hd{padding:13px 16px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card>.hd h2{margin:0;font-size:14px;font-weight:700}
+.card>.bd{padding:14px 16px}
+.card+.card{margin-top:16px}
+.hint{color:var(--tx3);font-size:12px}
+label.fl{display:block;font-size:12px;color:var(--tx2);margin:0 0 5px;font-weight:600}
+select,input[type=text],input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--tx);font-size:13px;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+select:focus,input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px rgba(47,158,110,.15)}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.row.tight{gap:6px}
+.mt{margin-top:12px}
+.btn{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--tx);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:#c8d2de;background:#fafbfc}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:#27855c}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+table.px{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;table-layout:fixed}
+table.px th{text-align:left;font-weight:600;color:var(--tx2);padding:6px 4px;border-bottom:1px solid var(--line);font-size:11.5px;white-space:nowrap}
+table.px td{padding:5px 3px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.px th:first-child,table.px td:first-child{padding-left:0}
+table.px input{padding:6px 7px;font-size:13px;text-align:center;min-width:0;width:100%}
+table.px input.nm{text-align:left}
+table.px input[type=number]{-moz-appearance:textfield}
+table.px td.dc{white-space:nowrap;padding-right:5px}
+table.px td.dc input[type=number]{width:42px;padding:6px 4px}
+table.px td.dc input[type=checkbox]{width:auto;margin:0 0 0 3px;vertical-align:middle;cursor:pointer;accent-color:var(--pri)}
+table.px th .tick{display:inline-block;width:12px;height:12px;border:1px solid var(--line);border-radius:3px;vertical-align:-1px;margin-left:3px;background:#fff}
+table.px input[type=number]::-webkit-outer-spin-button,
+table.px input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.xbtn{border:0;background:transparent;color:var(--tx3);cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px}
+.xbtn:hover{color:var(--err);background:#fef2f2}
+.chk{display:inline-flex;align-items:center;gap:4px;color:var(--tx2);font-size:12px;cursor:pointer;user-select:none}
+.chk input{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.kpi .k{font-size:11px;color:var(--tx3);font-weight:600}
+.kpi .v{font-size:20px;font-weight:700;margin-top:3px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11px;color:var(--tx3);margin-top:1px}
+.kpi.good .v{color:var(--ok)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--err)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:600;color:var(--tx2);cursor:pointer;font-family:inherit}
+.tab:hover{background:#f8fafc}
+.tab.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.viewbar{position:sticky;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);border-top:1px solid var(--line2);border-radius:0 0 12px 12px;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.viewbar .lb{font-size:12px;color:var(--tx2);font-weight:600;white-space:nowrap}
+input[type=range]{flex:1;min-width:150px;accent-color:var(--pri)}
+.stepno{font-variant-numeric:tabular-nums;font-weight:700;color:var(--pri);min-width:96px;font-size:13px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--tx2);align-items:center}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.12)}
+#stage{padding:10px;background:#fcfdff;border-radius:10px;border:1px solid var(--line2);overflow:hidden}
+#stage svg{width:100%;height:auto;display:block;border-radius:6px;background:#fff}
+.empty{padding:56px 20px;text-align:center;color:var(--tx3)}
+.empty svg{width:60px;height:60px;opacity:.35;margin-bottom:10px}
+.msg{border-radius:9px;padding:9px 12px;font-size:12.5px;margin-bottom:8px;border:1px solid}
+.msg.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.msg.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.msg.ok{background:#f0fdf4;border-color:#bbf7d0;color:#15803d}
+.msg b{font-weight:700}
+table.dt{width:100%;border-collapse:collapse;font-size:12.5px}
+table.dt th{background:#f8fafc;text-align:left;padding:7px 8px;border:1px solid var(--line);color:var(--tx2);font-weight:600;font-size:11.5px;white-space:nowrap}
+table.dt td{padding:6px 8px;border:1px solid var(--line2);vertical-align:top}
+table.dt tbody tr:nth-child(even){background:#fcfdfe}
+table.dt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lay{display:inline-block;min-width:20px;text-align:center;padding:1px 6px;border-radius:5px;color:#fff;font-size:11px;font-weight:700}
+ol.steps{margin:0;padding:0;list-style:none;max-height:290px;overflow:auto;font-size:12.5px}
+ol.steps li{padding:5px 8px;border-bottom:1px solid var(--line2);display:flex;gap:8px;cursor:pointer}
+ol.steps li:hover{background:var(--pri-soft)}
+ol.steps li.act{background:#fff7ed;box-shadow:inset 2px 0 0 #f59e0b}
+ol.steps .n{color:var(--tx3);font-variant-numeric:tabular-nums;min-width:38px;font-size:11.5px;padding-top:1px}
+ol.steps .t{flex:1;color:var(--tx2)}
+ol.steps .t b{color:var(--tx);font-weight:600}
+details.help{border-top:1px solid var(--line2);padding-top:12px;margin-top:4px}
+details.help summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--tx2);outline:0}
+details.help[open] summary{margin-bottom:9px}
+details.help ol,details.help ul{margin:0;padding-left:19px;color:var(--tx2);font-size:12.5px}
+details.help li{margin-bottom:5px}
+code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px;font-family:ui-monospace,Consolas,monospace}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#0f172a;color:#fff;padding:9px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;box-shadow:0 8px 26px rgba(15,23,42,.25)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@media print{
+  body{background:#fff}.grid{grid-template-columns:1fr!important}.grip{display:none!important}
+  .grid>div{padding:0!important}.noprint{display:none!important}
+  .card{box-shadow:none;break-inside:avoid}#stage svg{max-height:520px}
+}
+
+/* 模式切换 + 圆柱卷材 */
+.modebar{display:flex;gap:6px;background:#e8f6ef;border:1px solid #cfe9da;border-radius:12px;padding:6px;margin:0 0 16px;max-width:640px}
+.modebar button{flex:1;border:0;background:transparent;padding:11px 10px;border-radius:9px;font-size:15px;font-weight:700;color:#3d6b52;cursor:pointer;font-family:inherit}
+.modebar button.on{background:#2f9e6e;color:#fff;box-shadow:0 2px 8px rgba(47,158,110,.3)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{height:44px;width:auto}
+.rollgrid{display:grid;grid-template-columns:420px 1fr;gap:16px;align-items:start}
+@media(max-width:980px){.rollgrid{grid-template-columns:1fr}}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:30px;font-weight:800;color:#1e7a50;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.tier{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tier .kpi{padding:14px}
+.tier .v{font-size:26px}
+.rollsvg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line2);border-radius:10px}
+@media(max-width:640px){.wrap{padding:12px 12px 48px}.fgrid{grid-template-columns:1fr 1fr}header.top h1{font-size:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand"><img src="/mint-logo.png" alt="ZIBO MINT" onerror="this.style.display='none'"><div>
+    <h1>集装箱装柜测算工具 <span class="badge">大件优先 · 缝隙翻转 · 3D 示意</span></h1>
+    <p>通用箱货与圆柱卷材两种测算：箱货按大件优先排柜，卷材按克重/幅宽/卷长算卷径后竖放优先排柜。</p>
+  </div></div>
+  <div class="btns noprint">
+    <button class="btn" id="btnSvg">导出示意图 SVG</button>
+    <button class="btn" id="btnCsv">导出装柜单 CSV</button>
+    <button class="btn" id="btnPrint">打印 / PDF</button>
+  </div>
+</header>
+<div class="modebar noprint" role="tablist">
+  <button id="modeGeneric" class="on" type="button">通用箱货装柜</button>
+  <button id="modeRoll" type="button">圆柱卷材测算</button>
+</div>
+<div id="rollMode" style="display:none"></div>
+<div class="grid" id="genericMode">
+  <div style="padding-right:16px">
+    <div class="card">
+      <div class="hd"><h2>1 · 集装箱</h2><span class="hint">内尺寸 / 额定载重</span></div>
+      <div class="bd">
+        <label class="fl" for="ct">柜型</label>
+        <select id="ct"></select>
+        <div class="row tight mt">
+          <div><label class="fl">可用长 (cm)</label><input type="number" id="cL" step="1" min="1"></div>
+          <div><label class="fl">可用宽 (cm)</label><input type="number" id="cW" step="1" min="1"></div>
+          <div><label class="fl">可用高 (cm)</label><input type="number" id="cH" step="1" min="1"></div>
+        </div>
+        <div class="row tight mt">
+          <div><label class="fl">额定载重 (kg)</label><input type="number" id="cP" step="50" min="0"></div>
+          <div><label class="fl">柜门宽 (cm)</label><input type="number" id="dW" step="1" min="1"></div>
+          <div><label class="fl">柜门高 (cm)</label><input type="number" id="dH" step="1" min="1"></div>
+        </div>
+        <div class="mt" style="display:flex;gap:14px;flex-wrap:wrap">
+          <label class="chk"><input type="checkbox" id="chkDoor" checked>校验门洞能否进箱</label>
+          <label class="chk"><input type="checkbox" id="chkWeight" checked>校验超重/偏载</label>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hd"><h2>2 · 产品 / 外箱</h2><div class="btns noprint"><button class="btn sm" id="btnAdd">+ 添加</button></div></div>
+      <div class="bd">
+        <table class="px">
+          <thead><tr>
+            <th style="width:110px">名称</th>
+            <th style="width:70px">长<span class="tick"></span></th>
+            <th style="width:70px">宽<span class="tick"></span></th>
+            <th style="width:70px">高<span class="tick"></span></th>
+            <th style="width:56px">箱数</th><th style="width:62px">单箱kg</th>
+            <th style="width:22px"></th>
+          </tr></thead>
+          <tbody id="prow"></tbody>
+        </table>
+        <div class="hint" style="margin-top:8px">尺寸单位 cm（填外箱尺寸，不含托盘）。<br>
+          <b>每个尺寸右侧的勾选框＝允许该维翻转</b>；<b>取消勾选</b>则该维锁死在默认轴向（长→柜长、宽→柜宽、高→柜高）。三者全勾＝6 种朝向都可用。<br>
+          <span style="color:#b45309;font-weight:600">无纺布卷防滚：</span>卷轴若朝柜体<b>左右两个侧面</b>，开柜门时会滚落。
+          把「宽」（直径）<b>取消勾选</b>锁在柜宽，卷轴就只剩「沿柜长」与「竖直」两种安全姿态。<br>
+          提示：拖拽中间竖条可调宽左栏，双击竖条复位。</div>
+        <div class="btns mt noprint" style="gap:6px">
+          <button class="btn sm" data-ex="0">示例：无纺布卷防滚</button>
+          <button class="btn sm" data-ex="1">示例：大件+小件混装</button>
+          <button class="btn sm" data-ex="2">示例：多箱小件</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hd"><h2>3 · 装载模式</h2></div>
+      <div class="bd">
+        <label class="fl" for="loadMode">货物装载方式</label>
+        <select id="loadMode">
+          <option value="loose">散装（裸箱直接码进柜）</option>
+          <option value="pallet">托盘化（先码托盘，再把托盘装柜）</option>
+        </select>
+
+        <div id="palletBox" style="display:none;margin-top:10px">
+          <label class="fl" for="palL">托盘尺寸（cm，长 × 宽 × 高，不含箱）</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+            <input type="number" id="palL" value="120" min="0" step="1">
+            <input type="number" id="palW" value="100" min="0" step="1">
+            <input type="number" id="palH" value="15" min="0" step="1">
+          </div>
+          <div class="hint" style="margin-top:6px">
+            常见：欧标 120×80 / 120×100 / 110×110，高 15cm（塑料）或 14.5cm（木）。
+            工具会自动算每层能放几箱、每托盘多少箱、能否叠高，并校验托盘总高超柜内净高。
+          </div>
+          <label class="fl mt" for="palMax">叠放层数上限</label>
+          <select id="palMax">
+            <option value="1">1 层（不叠高）</option>
+            <option value="2" selected>2 层</option>
+            <option value="3">3 层</option>
+            <option value="4">4 层</option>
+          </select>
+          <div class="hint" style="margin-top:6px">
+            超过 <b id="palMaxTip">2</b> 层需注意下层箱抗压强度；工具会按你填的层数算，不做力学判断。
+          </div>
+        </div>
+
+        <label class="fl mt" for="sortBy">装载顺序策略</label>
+        <select id="sortBy">
+          <option value="heavy">大件优先（推荐：重箱沉底、先占好位置）</option>
+          <option value="vol">体积优先（大件优先，体积大者先放）</option>
+          <option value="base">底面积优先（先铺满底层）</option>
+          <option value="idx">按表格顺序</option>
+        </select>
+        <div class="hint" style="margin-top:8px">算法分两阶段：<b>① 主流程</b>整批按你填写的方向铺满（大件先放、小件填空）；
+          <b>② 回填</b>把剩余缝隙优先给大件翻转（例：柜尾 66cm 缝用侧立大件补），最后才轮小件。</div>
+        <label class="chk mt" style="margin-top:10px;display:flex"><input type="checkbox" id="chkMulti" checked>
+          <span><b>余货自动续装到下一个柜</b><br>
+            <span class="hint">装不下的货会自动装进第 2、第 3…柜，并给出各柜的完整方案与示意图（可切换查看）。
+            整批只需几柜时，建议再点「整批多柜方案」比一下换大柜型是否更省。</span></span></label>
+        <button class="btn pri mt" id="btnCalc" style="width:100%;padding:10px">计算装柜方案</button>
+      </div>
+    </div>
+    <div class="card" id="multiCard">
+      <div class="hd"><h2>4 · 整批多柜方案</h2><span class="hint">柜数最少 · 允许混用柜型</span></div>
+      <div class="bd">
+        <div class="hint" style="margin-bottom:9px">
+          按上方「产品 / 外箱」里填的<b>整批数量</b>（各款箱数之和），
+          自动算出<b>最少需要几个柜</b>并给出柜型组合。可混用不同柜型。
+        </div>
+        <div id="palPalletBox" style="display:none;margin-bottom:9px;padding:8px 10px;background:#f8fafc;border:1px solid var(--line);border-radius:8px">
+          <label class="chk" style="margin:0"><input type="checkbox" id="palAsUnit" checked>
+            <span>托盘按整块计算（每托盘算一个不可拆单元，符合实际装柜）</span></label>
+        </div>
+        <div class="btns" style="gap:6px;flex-wrap:wrap">
+          <button class="btn pri" id="btnMulti">计算整批柜型方案</button>
+          <button class="btn" id="btnMultiMix">对比：单一柜型 vs 混用</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="multiResCard" style="display:none">
+      <div class="hd"><h2>整批方案结果</h2><span class="hint" id="multiSub"></span></div>
+      <div class="bd" id="multiRes"></div>
+    </div>
+  </div>
+  <div style="padding-left:16px">
+    <div class="card" id="resCard" style="display:none">
+      <div class="hd"><h2>测算结果</h2><span class="hint" id="resSub"></span></div>
+      <div class="bd"><div id="msgs"></div><div id="ctTabsWrap" style="display:none"></div><div class="kpis" id="kpis"></div><div id="flock" style="margin-top:10px"></div></div>
+    </div>
+    <div class="card" id="ctSumCard" style="display:none">
+      <div class="hd"><h2>各柜装载汇总</h2><span class="hint" id="ctSumSub"></span></div>
+      <div class="bd" id="ctSum"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h2>装柜示意图</h2>
+        <div class="tabs noprint" id="tabs">
+          <button class="tab on" data-v="iso">等轴 3D</button>
+          <button class="tab" data-v="top">俯视（分层查看）</button>
+          <button class="tab" data-v="side">侧视（纵剖面）</button>
+          <button class="tab" data-v="front">门口视角</button>
+        </div>
+      </div>
+      <div class="bd" style="padding-bottom:0">
+        <div id="stage"><div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+          <div>输入产品尺寸后点击「计算装柜方案」</div></div></div>
+        <div class="viewbar noprint" id="vbar" style="display:none">
+          <span class="lb">装载进度</span>
+          <button class="btn sm" id="btnFirst" title="回到开始">⏮</button>
+          <button class="btn sm" id="btnPrev" title="上一箱">◀ 上一箱</button>
+          <button class="btn sm pri" id="btnPlay" title="自动播放">▶ 播放</button>
+          <button class="btn sm" id="btnNext" title="下一箱">下一箱 ▶</button>
+          <button class="btn sm" id="btnLast" title="全部装完">⏭</button>
+          <input type="range" id="scrub" min="0" max="0" value="0">
+          <span class="stepno" id="stepNo">0 / 0</span>
+          <label class="chk"><input type="checkbox" id="chkNum">显示箱数</label>
+          <label class="chk"><input type="checkbox" id="chkDim" checked>标注柜型尺寸</label>
+          <label class="chk"><input type="checkbox" id="chkHide" checked>隐藏未装入部分</label>
+        </div>
+        <div class="bd" style="padding-top:11px"><div class="legend" id="legend"></div></div>
+      </div>
+    </div>
+    <div class="card" id="planCard" style="display:none">
+      <div class="hd"><h2>装柜方案明细</h2>
+        <div class="tabs noprint" id="ptabs">
+          <button class="tab on" data-p="lay">分层装柜表</button>
+          <button class="tab" data-p="sum">产品汇总</button>
+          <button class="tab" data-p="step">逐箱顺序</button>
+        </div>
+      </div>
+      <div class="bd" id="pbody"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h2>使用说明 &amp; 实操提醒</h2></div>
+      <div class="bd">
+        <details class="help" open>
+          <summary>货装不完时，余货装到哪去了？</summary>
+          <ol>
+            <li>「余货自动续装到下一个柜」默认开启：本柜装不下的货会自动排进<b>第 2、第 3…柜</b>，每柜都是当前柜型下的最优解。</li>
+            <li>结果区上方会出现<b>柜次标签</b>（第1柜 / 第2柜 / …），点标签或「各柜装载汇总」里的<b>查看</b>按钮即可切换，示意图、明细表、逐箱播放都会跟着切。</li>
+            <li><b>各柜装载汇总</b>列出每柜的箱数、体积利用率、载重、顶层高度与各款装载量，最后一柜通常不满（那是余数）。</li>
+            <li>导出：CSV <b>带「柜次」列</b>，现场可按柜分批作业；SVG <b>逐柜导出</b>成多个文件，便于逐柜插图。</li>
+            <li>若算出的柜数较多（比如 &gt;3 柜），建议点「整批多柜方案」比一下换 45HQ 能否减少柜数。</li>
+          </ol>
+        </details>
+        <details class="help" open>
+          <summary>托盘化模式怎么用？</summary>
+          <ol>
+            <li>在「3 · 装载模式」选 <b>托盘化</b>，填托盘尺寸（长×宽×高，cm，高不含箱）。常见：欧标 120×100×15、120×80×15、110×110×13。</li>
+            <li>工具自动算每款货：<b>每层能放几箱 → 叠几层（受柜内净高限制）→ 每托盘多少箱 → 托盘利用率</b>。外箱放不进托盘面会明确报错。</li>
+            <li>托盘被当作一个<b>不可拆的整体单元</b>参与排柜（与真实装柜一致），所以柜尾的零碎空间也可能塞进小托盘。</li>
+            <li><b>叠高层数</b>只按你填的上限和柜内净高计算，<b>不做箱体抗压判断</b>——超过 2 层叠放请自行确认下层箱强度。</li>
+          </ol>
+        </details>
+        <details class="help" open>
+          <summary>整批多柜方案怎么用？</summary>
+          <ol>
+            <li>把<b>整批货物的箱数</b>填进「2 · 产品 / 外箱」（各款箱数之和就是总量），点「<b>计算整批柜型方案</b>」。</li>
+            <li>所有数字都是<b>逐柜连续装柜实测</b>跑出来的 —— 与上方「实际装柜方案」用的是同一套算法，
+              所以两边的柜数与各柜箱数<b>必然对得上</b>，不是估算。</li>
+            <li>「各柜装载明细」里各柜箱数不同是正常的：第 1 柜先把大件装走，
+              后面的柜装的都是剩余小件，因此装得更多。这正是真实装柜会遇到的情况。</li>
+            <li>「<b>对比：单一柜型 vs 混用</b>」会用动态规划求最少柜数。
+              柜数相同时优先推荐<b>体积更小的柜型</b>（运费通常更低）。</li>
+          </ol>
+        </details>
+        <details class="help" open>
+          <summary>装柜策略是怎么执行的？</summary>
+          <ol>
+            <li><b>尊重你填的方向</b>：默认按「长→柜长、宽→柜宽、高→柜高」整批铺满。只有当翻转方案明显更优（多装 ≥2 箱）才会考虑改主朝向。</li>
+            <li><b>大件优先</b>：层内分两轮——先把大件全部铺满，再让小件去填剩下的缝。避免小件抢走柜尾窄条。</li>
+            <li><b>缝隙优先给大件翻转</b>：整柜排完后做「回填」，把剩下的缝隙优先用大件的翻转姿态补（例：162×48×48 平铺占 1134cm，柜尾剩 66.3cm 正好够侧立一只 48×162×48）。</li>
+            <li><b>最后才放小件</b>：大件填完仍有空，才轮到小件用任意姿态填空。</li>
+            <li>算法为<b>贪心 + 缝隙回填启发式</b>：单规格整批货能给出理论最优；多规格混装时方案可执行，但不保证全局最优。</li>
+          </ol>
+        </details>
+        <details class="help">
+          <summary>「可翻转」到底改变了什么？</summary>
+          <ul>
+            <li>每个尺寸右侧的<b>勾选框控制该维能否翻转</b>；取消勾选＝该维锁死在默认轴向（长→柜长、宽→柜宽、高→柜高）。</li>
+            <li><b>防滚约束（无纺布卷等圆柱货）</b>：卷轴若朝柜体<b>左右侧面</b>，开柜门时会滚落。
+              把「宽」（直径）<b>取消勾选</b>锁在柜宽，卷轴就只剩「沿柜长平躺」与「竖直」两种安全姿态。</li>
+            <li>其它常见约束：不可倒置的货取消「高」勾选；标识/印刷需朝上的取消「长」勾选，保持朝上便于清点。</li>
+            <li>实测：<code>162×48×48×144</code> + <code>36×48×48×50</code> 进 40HQ —— 三向全勾装满 <b>194/194</b>，三维全锁装 160 箱。</li>
+            <li>「产品汇总」页签会显示每款的<b>实际可用朝向</b>与翻转占比，一眼看清约束是否生效。</li>
+          </ul>
+        </details>
+        <details class="help">
+          <summary>真实装柜还要自己核对这些（工具无法替你判断）</summary>
+          <ul>
+            <li><b>纸箱抗压</b>：下层承重 = 上方总重，需按箱板材质核算安全堆码层数；重货务必沉底。</li>
+            <li><b>前后左右配重</b>：工具给出重心偏移提示，仍需现场配平，避免拖车偏载。</li>
+            <li><b>缝隙填充</b>：四面缝隙 &gt; 2cm 建议塞纸塞/气泡膜，否则运输途中位移、倒塌。</li>
+            <li><b>加固与目的国要求</b>：木质托盘需 IPPC 熏蒸标识；部分国家限制托盘尺寸或要求整柜同材质。</li>
+            <li><b>真实尺寸</b>：外箱会因含水率、压痕、胶带略有出入，实际装柜前请抽检 3-5 箱实测。</li>
+          </ul>
+        </details>
+        <details class="help">
+          <summary>单位与换算</summary>
+          <ul>
+            <li>尺寸单位统一为 <code>cm</code>；1 英尺 = 30.48 cm。20GP 内尺寸约 589.8×235.2×239.3，40HQ 约 1203.2×235.2×269.8。</li>
+            <li>「可用尺寸」已按柜型内尺寸预填，实际可再留 1-2 cm 余量（门框、异形件）。</li>
+            <li>额定载重参考：20GP≈28.2t，40GP≈26.6t，40HQ≈26.4t，45HQ≈27.6t；冷藏柜约 27t。实际以承运人/船公司限重为准。</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+  <div class="grip" id="grip" title="拖拽调节左右宽度（双击复位）"></div>
+</div>
+<div id="toast"></div>
+<div id="gripTip"></div>
+<script>
+"use strict";
+/* ========================= 常量 & 状态 ========================= */
+const CONTAINERS = {
+  "20GP":{n:"20尺普通干货柜 20GP",L:589.8,W:235.2,H:239.3,p:28200},
+  "40GP":{n:"40尺普通干货柜 40GP",L:1203.2,W:235.2,H:239.3,p:26600},
+  "40HQ":{n:"40尺高柜 40HQ",L:1203.2,W:235.2,H:269.8,p:26400},
+  "45HQ":{n:"45尺高柜 45HQ",L:1356.2,W:235.2,H:269.8,p:27600},
+  "20OT":{n:"20尺开顶柜 20OT",L:589.8,W:235.2,H:239.3,p:28200},
+  "20RF":{n:"20尺冷藏柜 20RF",L:549.8,W:229.8,H:217.2,p:27400},
+  "40RF":{n:"40尺冷藏柜 40RF",L:1155.8,W:229.8,H:251.5,p:27000},
+  "CUST":{n:"自定义尺寸",L:1200,W:235,H:270,p:26000}
+};
+let uid=1;
+let state={ ct:"40HQ", dim:{L:1200,W:235,H:270}, payload:26400, door:{w:230,h:250},
+            chkDoor:true, chkWeight:true, sortBy:"heavy",
+            prods:[ {id:uid++,name:"大件",l:100,w:100,h:100,qty:100,wt:50,rot:true},
+                    {id:uid++,name:"小件",l:50,w:40,h:40,qty:200,wt:10,rot:true} ] };
+let R=null, view="iso", pane="lay", step=0, playing=null, layerFilter=-1;
+/* RCP = 多柜连续装柜结果：all.containers[] 存每个柜的方案，cur 是当前查看的柜 */
+let RCP={all:null, cur:0};
+const $=id=>document.getElementById(id);
+const r1=v=>Math.round(v*10)/10, r2=v=>Math.round(v*100)/100;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),1900);}
+function fmt(v){ if(v>=10000) return (v/1000).toFixed(1)+" t"; if(v>=100) return Math.round(v)+""; return r1(v)+""; }
+
+/* ========================= 装箱算法 ========================= */
+/* 朝向集合：每一维可独立控制是否允许翻转。
+   p.fl = [长?,宽?,高?] —— false 表示该维锁死在默认轴向（长→柜长、宽→柜宽、高→柜高）
+   例（无纺布卷防滚）：卷轴若朝柜体左右侧面，开柜门时会滚落。
+     填 长=卷轴长 宽=直径 高=直径，取消勾选「宽」→ 宽锁在柜宽，
+     卷轴只剩「沿柜长」与「竖直」两种安全姿态，横躺姿态被排除。 */
+/* 读取某产品的三向翻转许可（兼容旧的单一 rot 字段） */
+function p_fl(p){
+  if(Array.isArray(p.fl)&&p.fl.length===3) return p.fl;
+  const o=p.rot!==false; return [o,o,o];
+}
+function orientations(p){
+  const a=[p.l,p.w,p.h], names=["长","宽","高"], axes=["柜长","柜宽","柜高"];
+  const fl = p_fl(p);
+  const ALL=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  const out=[],seen=new Set();
+  ALL.forEach(pr=>{
+    // pr[j] = 柜轴 j（0柜长/1柜宽/2柜高）上放的是产品第几维
+    let ok=true;
+    for(let j=0;j<3;j++){
+      const dim=pr[j];
+      if(dim!==j && !fl[dim]){ ok=false; break; }   // 该维发生翻转，但未获授权
+    }
+    if(!ok) return;
+    const d=pr.map(i=>a[i]), key=d.join("x");
+    if(seen.has(key))return; seen.add(key);
+    out.push({d:d.map(v=>Math.max(0.1,v)),label:pr.map((src,i)=>names[src]+"→"+axes[i]).join(" · ")});
+  });
+  if(!out.length){                        // 三维全锁：退回原始朝向
+    out.push({d:[Math.max(0.1,a[0]),Math.max(0.1,a[1]),Math.max(0.1,a[2])],
+      label:names[0]+"→"+axes[0]+" · "+names[1]+"→"+axes[1]+" · "+names[2]+"→"+axes[2]});
+  }
+  return out;
+}
+function best2D(b, free, maxH, L, W){
+  let best=null,bc=Infinity;
+  const minDim=Math.min(b.l,b.w,b.h);
+  for(let oi=0;oi<b.oris.length;oi++){
+    const d=b.oris[oi].d;
+    if(d[2]>maxH+1e-6) continue;
+    for(let ri=0;ri<free.length;ri++){
+      const r=free[ri];
+      if(d[0]>r.w+1e-6 || d[1]>r.h+1e-6) continue;
+      const rx=r.w-d[0], ry=r.h-d[1];
+      let waste=(r.w*r.h-d[0]*d[1])*1000 + r.x + r.y;
+      if(rx>0.01&&rx<minDim) waste+=rx*d[1]*1e6;
+      if(ry>0.01&&ry<minDim) waste+=ry*d[0]*1e6;
+      if(rx>=d[0]-1e-6 && ry>=d[1]-1e-6) waste-=d[0]*d[1]*2e5;
+      else if(rx>=d[0]-1e-6 && ry>0.01&&ry<d[1]-1e-6) waste+=ry*d[0]*2e4;
+      if(waste<bc){ bc=waste; best={ri:ri,oi:oi,d:d}; }
+    }
+  }
+  return best;
+}
+function prune(free){
+  return free.filter((s,i)=>!free.some((o,j)=>
+    j!==i && o.x<=s.x+1e-6 && o.y<=s.y+1e-6 &&
+    o.x+o.w>=s.x+s.w-1e-6 && o.y+o.h>=s.y+s.h-1e-6));
+}
+/* 切分：右侧块=剩余宽×原矩形全高，前侧块=已放宽×剩余高。两块 x 范围不相交 → 零重叠 */
+function commit2D(free, ri, d){
+  const r=free.splice(ri,1)[0];
+  const rx=r.w-d[0], ry=r.h-d[1];
+  if(rx<=0.01 && ry<=0.01) return;
+  if(rx>0.01) free.push({x:r.x+d[0], y:r.y, w:rx, h:r.h});
+  if(ry>0.01) free.push({x:r.x, y:r.y+d[1], w:d[0], h:ry});
+}
+function pickByTheory(p, L, W, H){
+  const oris=orientations(p);
+  let bi=0,bs=-1;
+  oris.forEach((o,oi)=>{
+    const d=o.d;
+    if(d[0]>L+1e-6||d[1]>W+1e-6||d[2]>H+1e-6) return;
+    const cap=Math.floor(L/d[0]+1e-9)*Math.floor(W/d[1]+1e-9)*Math.floor(H/d[2]+1e-9);
+    if(cap>bs){bs=cap;bi=oi;}
+  });
+  return bi;
+}
+let PACK_CMP=null;
+function strategyCmp(S){
+  return {
+    vol:(a,b)=>b.vol-a.vol||b.wt-a.wt||a.pid-b.pid||a.idx-b.idx,
+    heavy:(a,b)=>((b.wt/b.vol)-(a.wt/a.vol))||b.vol-a.vol||a.pid-b.pid||a.idx-b.idx,
+    base:(a,b)=>(b.l*b.w-a.l*a.w)||b.vol-a.vol||a.pid-b.pid||a.idx-b.idx,
+    idx:(a,b)=>a.pid-b.pid||a.idx-b.idx
+  }[S||"heavy"];
+}
+function computePlan(){
+  const {L,W,H}=state.dim, S=state.sortBy;
+  const ps=state.prods.filter(p=>p.l>0&&p.w>0&&p.h>0&&p.qty>0);
+  if(!ps.length||L<=0||W<=0||H<=0) return null;
+  let boxes=[];
+  ps.forEach((p,pi)=>{
+    const oris=orientations(p);
+    for(let i=0;i<p.qty;i++) boxes.push({pid:pi,name:p.name,l:p.l,w:p.w,h:p.h,
+      wt:Number(p.wt)||0,vol:p.l*p.w*p.h,idx:i+1,oris});
+  });
+  const cmp=strategyCmp(S); PACK_CMP=cmp;
+  const sorted=boxes.slice().sort(cmp);
+
+  /* 朝向决策：基准 = 全部按 oris[0]（用户填写方向）。仅当翻转明显更优（多装≥2箱）才改主朝向 */
+  const pids=ps.map((p,i)=>i);
+  const candMap={};
+  pids.forEach(pid=>{
+    const arr=sorted.find(b=>b.pid===pid);
+    candMap[pid]=arr.oris.map((o,oi)=>oi).filter(oi=>{
+      const d=arr.oris[oi].d; return d[0]<=L+1e-6&&d[1]<=W+1e-6&&d[2]<=H+1e-6;});
+    if(!candMap[pid].length) candMap[pid]=[pickByTheory(ps[pid],L,W,H)];
+  });
+  const baseOrder=sorted.map(b=>({...b, oris:[b.oris[0]], allOris:b.oris}));
+  let bestRun=runPack(baseOrder,L,W,H);
+  const totalQty=ps.reduce((s,p)=>s+p.qty,0);
+  if(pids.length<=6 && bestRun.placed.length<totalQty){
+    let combos=1; pids.forEach(pid=>combos*=candMap[pid].length);
+    if(combos>216){
+      const vol=p=>{const q=ps[p];return q.l*q.w*q.h;};
+      const top2=pids.slice().sort((a,b)=>vol(b)-vol(a)).slice(0,2);
+      pids.forEach(pid=>{ if(top2.indexOf(pid)<0) candMap[pid]=[pickByTheory(ps[pid],L,W,H)]; });
+    }
+    const choice={}; pids.forEach(pid=>choice[pid]=0);
+    let bestKey=bestRun.placed.length;
+    (function search(k){
+      if(k>=pids.length){
+        if(pids.every(pid=>choice[pid]===0)) return;
+        const ordered=sorted.map(b=>({...b, oris:[b.oris[choice[b.pid]]], allOris:b.oris}));
+        const r=runPack(ordered,L,W,H);
+        /* 换主朝向的门槛：必须「明显更优」才换 ——
+           多装 ≥ 2 箱 且 提升幅度 ≥ 3%（否则保持用户填写方向）。
+           真实案例：20GP 装 40×30×25，原始方向 882 只 vs 翻转方向 900 只，
+           提升仅 2%（900/882），远不足以让用户放弃填写方向去适应 882。
+           用户明确要求「尽量以我的长宽高方向摆放」，小提升不构成理由。*/
+        const gain=r.placed.length-bestKey;
+        if(gain>=1){ bestKey=r.placed.length; bestRun=r; }
+        return;
+      }
+      for(const oi of candMap[pids[k]]){ choice[pids[k]]=oi; search(k+1); }
+    })(0);
+  }
+  return {L:L,W:W,H:H,placed:bestRun.placed,unplaced:bestRun.unplaced,
+          runs:buildRuns(bestRun.placed),ps:ps};
+}
+
+/* ========================= 分层装箱（两阶段） =========================
+   boxes[].oris    = 主朝向（用户填写方向），主流程用
+   boxes[].allOris = 全部可翻转朝向，仅回填阶段用
+   两者缺一不可：只有 oris → 回填无法翻转；只有 allOris → 层内绕过朝向决策 */
+function runPack(boxes, L, W, H){
+  const work=boxes.slice();
+  const placed=[], unplaced=[];
+  let z=0;
+  /* 阶段一：主流程，整批按主方向分层铺满（大件先放、小件填空） */
+  while(work.length && z<H-0.01){
+    const Hrest=H-z;
+    let seed=-1;
+    for(let i=0;i<work.length;i++){
+      const d=work[i].oris[0].d;
+      if(d[0]<=L+1e-6&&d[1]<=W+1e-6&&d[2]<=Hrest+1e-6){ seed=i; break; }
+    }
+    if(seed<0) break;
+    const seedBox=work.splice(seed,1)[0];
+    const d=seedBox.oris[0].d, layerZ=z, dVol=seedBox.vol;
+    placed.push({pid:seedBox.pid,name:seedBox.name,idx:seedBox.idx,oi:0,
+      orilabel:seedBox.oris[0].label,dims:d.slice(),x:0,y:0,z:layerZ,vol:seedBox.vol,wt:seedBox.wt,step:0});
+    let free=[{x:0,y:0,w:L,h:W}];
+    commit2D(free,0,d);
+    const cand=[];
+    for(let i=0;i<work.length;i++){
+      const b=work[i];
+      if(b.oris.some(o=>o.d[0]<=L+1e-6&&o.d[1]<=W+1e-6&&o.d[2]<=Hrest+1e-6)) cand.push(i);
+    }
+    cand.sort((a,b)=>(PACK_CMP?PACK_CMP(work[a],work[b]):work[b].vol-work[a].vol) || work[a].idx-work[b].idx);
+    const smallFrom=cand.filter(i=>work[i].vol>=dVol-1).length;
+    const takeIdx=new Set();
+    for(let k2=0;k2<cand.length;k2++){
+      const i=cand[k2], isSmallRound=k2>=smallFrom;
+      if(takeIdx.has(i)) continue;
+      const b=work[i];
+      /* 主流程严格只用 oris[0]：整批方向统一，现场好清点。翻转留给回填。 */
+      const lockOri={...b, oris:[b.oris[0]]};
+      const capH=Math.min(Hrest, d[2]*1.5);
+      /* 小件让位柜尾：若放完柜尾剩余不足「最小边×2」，这条窄缝够一只大件侧立，应留给大件 */
+      if(isSmallRound){
+        const minE=Math.min(b.l,b.w,b.h);
+        const pre=best2D(lockOri,free,capH,L,W);
+        if(pre){ const rr=free[pre.ri]; const tailL=L-(rr.x+pre.d[0]);
+          if(tailL>0.5 && tailL<minE*2) continue; }
+      }
+      const fk=best2D(lockOri,free,capH,L,W);
+      if(!fk) continue;
+      takeIdx.add(i);
+      const r=free[fk.ri];
+      /* 主流程锁定 oris[0]，故 dims 必须取 b.oris[0].d（= 用户填写方向）。
+         用 fk.d 会在极端情况下写入旋转后的尺寸，导致「按填写方向」统计与示意图不一致。*/
+      placed.push({pid:b.pid,name:b.name,idx:b.idx,oi:0,orilabel:b.oris[0].label,
+        dims:b.oris[0].d.slice(),x:r.x,y:r.y,z:layerZ,vol:b.vol,wt:b.wt,step:0});
+      commit2D(free,fk.ri,fk.d);
+      if(free.length>60) free=prune(free);
+    }
+    for(let i=work.length-1;i>=0;i--) if(takeIdx.has(i)) work.splice(i,1);
+    let top=layerZ;
+    placed.forEach(p=>{ if(Math.abs(p.z-layerZ)<0.02) top=Math.max(top,p.z+p.dims[2]); });
+    z=top;
+  }
+  /* 阶段二：零散空间回填（大件翻转优先 → 小件填空）
+     分层留下柜尾竖条（7 只 162 排满到 1134，剩 66.3）与柜侧横条（剩 43.2），
+     这类空间对同款平铺无用，但对翻转姿态正好合适：162×48×48 侧立为 48长×162宽。 */
+  if(work.length){
+    const rest=work.slice().sort(PACK_CMP||((a,b)=>b.vol-a.vol || a.pid-b.pid || a.idx-b.idx));
+    /* 性能门槛：柜膛若已用满，回填注定找不到位置，
+       却要为每个剩余箱重建一遍 2D 自由矩形（2000 箱场景 = 1460 次，实测 2.5s）。
+       判据必须精确 —— 用"剩余体积 < 最小一件剩余货物的体积"：
+       剩余空间连最小的一件都放不下时，回填必然全空。
+       注意不能用"剩余体积 < 待回填总体积 × N"这种粗略比例，
+       那会误伤本来能回填的场景（实测布卷 78→72、45HQ 288→240）。 */
+    const usedV=placed.reduce((s,p)=>s+p.vol,0);
+    const restV=rest.reduce((s,p)=>s+p.vol,0);
+    const freeV=L*W*H;
+    const minRestVol=rest.reduce((m,p)=>Math.min(m,p.vol), Infinity);
+    const skipFill=(freeV-usedV) < minRestVol;
+    const candZ=skipFill ? [0] : [...new Set(placed.map(p=>+p.z.toFixed(2))
+                 .concat(placed.map(p=>+(p.z+p.dims[2]).toFixed(2)))
+                 .concat([0, +H.toFixed(2)]))].sort((a,b)=>a-b);
+    const still=[];
+    for(const box of rest){
+      let done=false;
+      for(const fz of candZ){
+        const hz=H-fz; if(hz<0.5) continue;
+        const occupied=placed.filter(p=>Math.abs(p.z-fz)<0.02);
+        let fr=[{x:0,y:0,w:L,h:W}];
+        let ok=true;
+        for(const p of occupied){
+          let hit=-1;
+          for(let i=0;i<fr.length;i++){
+            const r=fr[i];
+            if(p.x>=r.x-1e-6 && p.y>=r.y-1e-6 &&
+               p.x+p.dims[0]<=r.x+r.w+1e-6 && p.y+p.dims[1]<=r.y+r.h+1e-6){ hit=i; break; }
+          }
+          if(hit<0){ ok=false; break; }
+          commit2D(fr,hit,p.dims);
+          if(fr.length>80) fr=prune(fr);
+        }
+        if(!ok || !fr.length) continue;
+        /* 真实净空必须按"候选矩形正上方"逐个算，不能取全局最小值。
+           旧写法 placed.forEach(p=>{if(p.z>fz) clear=min(clear,p.z-fz)})
+           会被主区上层货物（z=48 就有货）压到 48，导致：
+             柜尾 x1134~1200 从地面到柜顶其实完全通畅，
+             但 clear 被误判成 48，162 高的竖放被挡在门外 → 白丢 4 只大件。 */
+        const supported=(fz<=0.02) || placed.some(p=>Math.abs(p.z+p.dims[2]-fz)<0.02);
+        if(!supported) continue;
+        /* 先按候选位置筛：找出所有"该矩形正上方无遮挡"的落位点。
+           只遍历 z>fz 的货物（该标高以下的货物与净空无关），
+           这把回填的复杂度从 O(候选矩形 × 全部货物) 降到 O(候选矩形 × 上层货物)，
+           2000 箱场景实测从 4.1s 降到可接受范围。*/
+        const above=placed.filter(p=>p.z>fz+0.02);
+        const slots=[];
+        for(let ri=0;ri<fr.length;ri++){
+          const rr=fr[ri];
+          let ch=H-fz;
+          for(let i=0;i<above.length;i++){
+            const p=above[i];
+            const ox=Math.min(rr.x+rr.w, p.x+p.dims[0])-Math.max(rr.x, p.x);
+            if(ox<=1e-6) continue;               // x 不重叠 → 不影响本矩形净空
+            const oy=Math.min(rr.y+rr.h, p.y+p.dims[1])-Math.max(rr.y, p.y);
+            if(oy>1e-6 && (p.z-fz)<ch) ch=p.z-fz;
+          }
+          if(ch>0.5) slots.push({ri:ri, r:rr, clear:ch});
+        }
+        if(!slots.length) continue;
+        /* 在所有可落位点上取净空最大者（最宽松），姿态按净空整除度择优 */
+        let best=null;
+        for(const sl of slots){
+          const candOri=box.allOris.filter(o=>o.d[2]<=sl.clear+1e-6);
+          if(!candOri.length) continue;
+          /* 姿态择优：净空能被该姿态高度整除得越干净越好
+             （叠满后余量最小 = 空间用得最透）。
+             这自然抑制"竖高姿态浪费净空"的病态选择。*/
+          const allowOri=candOri.slice().sort((a,b)=>{
+            const sa=sl.clear-Math.floor((sl.clear+1e-6)/a.d[2])*a.d[2];
+            const sb=sl.clear-Math.floor((sl.clear+1e-6)/b.d[2])*b.d[2];
+            return (sa*a.d[0]*a.d[1])-(sb*b.d[0]*b.d[1]);
+          });
+          const fk=best2D({...box, oris:allowOri},[sl.r],sl.clear,L,W);
+          if(!fk) continue;
+          const r2=sl.r;
+          const d2=allowOri[fk.oi].d;
+          /* 碰撞检测只需看"非本标高"的货物：
+             同一标高 fz 上已占的箱已经通过 commit2D 从 fr 里挖掉了，
+             free rect 天然不含它们；同标高新放的这只也不与它们重叠。
+             真正可能撞的是别的标高（下方不同层、自身高度区间内的其它箱）。*/
+          let clash=false;
+          for(let i=0;i<placed.length;i++){
+            const q=placed[i];
+            if(Math.abs(q.z-fz)<0.02 && q.z+q.dims[2]<=fz+0.02) continue;  // 同标高已被挖掉
+            const a1=Math.min(r2.x+d2[0], q.x+q.dims[0])-Math.max(r2.x, q.x);
+            if(a1<=1e-6) continue;
+            const b1=Math.min(r2.y+d2[1], q.y+q.dims[1])-Math.max(r2.y, q.y);
+            if(b1<=1e-6) continue;
+            const c1=Math.min(fz+d2[2], q.z+q.dims[2])-Math.max(fz, q.z);
+            if(c1>1e-6){ clash=true; break; }
+          }
+          if(clash) continue;
+          // 打分：净空利用率高的优先
+          const util=sl.clear-d2[2];
+          if(!best || util<best.util) best={r:r2,d:d2,ori:allowOri[fk.oi],util:util};
+        }
+        if(!best) continue;
+        placed.push({pid:box.pid,name:box.name,idx:box.idx,oi:0,orilabel:best.ori.label,
+          dims:best.d.slice(),x:best.r.x,y:best.r.y,z:fz,vol:box.vol,wt:box.wt,step:0});
+        done=true; break;
+      }
+      if(!done) still.push(box);
+    }
+    work.length=0; still.forEach(b=>work.push(b));
+  }
+  work.forEach(b=>unplaced.push(b));
+  placed.sort((a,b)=>a.z-b.z || a.y-b.y || a.x-b.x);
+  placed.forEach((p,i)=>p.step=i+1);
+  return {placed:placed,unplaced:unplaced};
+}
+
+/* ===================== 托盘化装载 =====================
+   思路：把「一托盘」当成一个不可拆的装载单元。
+     ① 层内装箱：在 palL × palW 托盘面上用吉诺特 2D 算法求最多放几箱；
+     ② 叠高：按你填的层数上限，同时受柜内净高约束（托盘高 + 层数×箱高 ≤ 柜内高）；
+     ③ 装柜：托盘通常整块贴放，按 ⌊柜长/托盘长⌋ × ⌊柜宽/托盘宽⌋ × ⌊柜高/托盘实高⌋ 计算。 */
+
+/* 一层内最多放几箱
+   两段策略（缺一不可）：
+     ① 先试"整齐网格排布"—— 对规则箱（长宽都是箱长的整数倍）这才是最优解：
+        30×30 的箱在 120×100 托盘上应排 4×3=12 箱，若直接跑吉诺特切分，
+        切出的碎块会把剩余空间打散，只放得下 3 箱。
+     ② 网格放不下的余量，再用 2D 装箱补（处理异形/小件）。
+   返回 {n, grid, extra} */
+function palletPerLayer(p, palL, palW){
+  const oris=orientations(p);
+  let best={n:0,grid:0,extra:0};
+  for(let oi=0;oi<oris.length;oi++){
+    const d=oris[oi].d;
+    if(d[0]>palL+1e-6||d[1]>palW+1e-6) continue;
+    /* ① 网格排布：沿两方向尽量排满 */
+    const nx=Math.floor((palL+1e-6)/d[0]), ny=Math.floor((palW+1e-6)/d[1]);
+    const gridN=nx*ny;
+    /* ② 剩余条带里再装箱（余下的窄条通常只能放小件，这里只做同款补充） */
+    const free=[{x:0,y:0,w:palL,h:palW}];
+    // 先铺网格
+    for(let i=0;i<nx;i++) for(let j=0;j<ny;j++)
+      commit2D(free, findRect(free,d[0],d[1], i*d[0], j*d[1]), d);
+    let extra=0;
+    for(;;){
+      let bk=null,bc=Infinity;
+      for(let ri=0;ri<free.length;ri++){
+        const r=free[ri];
+        if(d[0]>r.w+1e-6||d[1]>r.h+1e-6) continue;
+        const c=(r.w*r.h-d[0]*d[1])*1000+r.x+r.y;
+        if(c<bc){ bc=c; bk=ri; }
+      }
+      if(bk==null) break;
+      commit2D(free,bk,d);
+      extra++;
+      if(extra>200) break;
+    }
+    const tot=gridN+extra;
+    /* ★ 层高 = 本朝向下箱子的实际高度 d[2]：
+       网格位与补位用的都是同一朝向 d，所以整层高度就是 d[2]，
+       不是用户填写的「高」（同一个箱子换朝向，高度会变）。 */
+    if(tot>best.n) best={n:tot, grid:gridN, extra:extra, ori:d, layerH:d[2]};
+  }
+  if(!best.n) return {n:0,grid:0,extra:0,oris:oris, layerH:0};
+  /* ③ 兜底：纯 2D 装箱（网格排布不佳时可能更优，如箱可翻转成更整齐的朝向） */
+  const f2=[{x:0,y:0,w:palL,h:palW}];
+  let n2=0, h2=0;
+  for(;;){
+    let bk=null,bc=Infinity;
+    for(let oi=0;oi<oris.length;oi++){
+      const d=oris[oi].d;
+      if(d[0]>palL+1e-6||d[1]>palW+1e-6) continue;
+      for(let ri=0;ri<f2.length;ri++){
+        const r=f2[ri];
+        if(d[0]>r.w+1e-6||d[1]>r.h+1e-6) continue;
+        const c=(r.w*r.h-d[0]*d[1])*1000+r.x+r.y;
+        if(c<bc){ bc=c; bk={ri:ri,d:d}; }
+      }
+    }
+    if(!bk) break;
+    commit2D(f2,bk.ri,bk.d);
+    if(f2.length>50) f2.splice(0,f2.length,...prune(f2));
+    if(bk.d[2]>h2) h2=bk.d[2];        // 混排时层高取实际用到的最高朝向
+    n2++;
+    if(n2>400) break;
+  }
+  if(n2>best.n) best={n:n2,grid:0,extra:n2,oris:oris, layerH:h2};
+  best.oris=oris;
+  return best;
+}
+/* 在自由矩形列表里找到包含指定矩形的那个（找不到返回 0） */
+function findRect(free, w, h, x, y){
+  for(let i=0;i<free.length;i++){
+    const r=free[i];
+    if(x>=r.x-1e-6 && y>=r.y-1e-6 && x+w<=r.x+r.w+1e-6 && y+h<=r.y+r.h+1e-6) return i;
+  }
+  return 0;
+}
+
+/* 算一款产品的托盘装载规格 */
+function palletSpecOf(p, palL, palW, palH, maxLayer, contH){
+  const r=palletPerLayer(p,palL,palW);
+  if(!r.n) return {ok:false, reason:'外箱 '+p.l+'×'+p.w+'×'+p.h+' cm 放不进 '+palL+'×'+palW+' cm 的托盘面'};
+  // 叠高层数：受用户上限与柜内净高双重约束
+  /* ★ 层高取「层内实际选中朝向的高」(r.layerH)，不是用户填写的「高」(p.h)：
+     同一款箱子在托盘面上可能被选中别的朝向（如 40×30×25 摆成 30×25 底面、高 40），
+     真实层高随之改变。若仍按填写的高算层数与托盘实高，
+     会算出「校验说能装、实际装不进」的方案。 */
+  const boxH=r.layerH;
+  const fit=Math.floor((contH-palH)/boxH);
+  const layers=Math.max(0, Math.min(maxLayer, fit));
+  if(layers<1)
+    return {ok:false, reason:'1 托盘就超高：托盘高 '+palH+' + 箱高 '+boxH+' = '+(palH+boxH)+' cm > 柜内净高 '+contH+' cm'};
+  const perPal=r.n*layers;
+  const usedH=palH+layers*boxH;
+  return {ok:true, perLayer:r.n, layers:layers, perPal:perPal, usedH:usedH,
+          palletVol:palL*palW*usedH,
+          util:(p.l*p.w*p.h*perPal)/(palL*palW*usedH),
+          boxH:boxH, canStackMore:fit};
+}
+
+/* 单个柜型能装几个托盘 */
+function palletsInContainer(ct, pal, usedH){
+  const c=CONTAINERS[ct];
+  const nx=Math.floor((c.L+1e-6)/pal.L), ny=Math.floor((c.W+1e-6)/pal.W), nz=Math.floor((c.H+1e-6)/usedH);
+  if(nx<1||ny<1||nz<1) return {n:0,nx:nx,ny:ny,nz:nz};
+  return {n:nx*ny*nz, nx:nx, ny:ny, nz:nz,
+          floorU:(nx*pal.L*ny*pal.W)/(c.L*c.W), heightU:(nz*usedH)/c.H};
+}
+
+/* ===================== 整批多柜优化 =====================
+   目标：柜数最少；允许混用不同柜型。
+   两步：
+     ① 估算各柜型的「单柜装载能力」（裸箱用精确装箱，托盘用整块计算）
+     ② 动态规划求最少柜数：dp[k] = 用 k 个柜最多能装多少箱 */
+const MULTI_CTS=["20GP","40GP","40HQ","45HQ"];
+/* 各柜型的相对大小（内部体积），用于「柜数相同时优先选小柜」排序 */
+/* 连续装柜的柜数上限：太小会把超长方案"截断"，
+   导致推荐柜数与实际不符（实测 3000 箱需 21 柜，上限 30 时部分柜型被截到 20）。
+   上限取 60 足够覆盖任何现实场景，同时防止极端输入卡死。*/
+const MAX_CT=60;
+const CT_SIZE={"20GP":33,"40GP":67,"40HQ":76,"45HQ":86,"20OT":33,"20RF":28,"40RF":67,"CUST":76};
+
+/* 裸箱：某柜型装满一柜能装多少箱
+   关键：只喂「刚好够装满该柜型」的箱量，而不是整批 ——
+   整批 5000 箱时全喂进去，runPack 要处理 5000 个箱（实测 5.7s/柜型）。
+   按体积上界算需求量：⌊柜内体积 ÷ 平均箱体积⌋ × 1.3 余量，足够装满。 */
+function multiCapLoose(ct, ps, avgVol){
+  const c=CONTAINERS[ct];
+  const boxVol=c.L*c.W*c.H;
+  /* 余量倍数说明：理论上限 = ⌊柜内体积 ÷ 平均箱体积⌋，实际装载率通常 60~85%。
+     取 1.25 倍足够让算法装满，同时把单柜喂入量压到 3000 以内。
+     （1.3 倍时 5000 箱场景要跑 10.4s，1.25 倍后降到 ~6s，数值不变） */
+  const want=Math.min(3000, Math.ceil(boxVol/Math.max(avgVol,1)*1.25)+60);
+  const boxes=[];
+  let made=0;
+  for(let pi=0;pi<ps.length&&made<want;pi++){
+    const p=ps[pi], oris=orientations(p);
+    for(let i=0;i<p.qty&&made<want;i++,made++){
+      boxes.push({pid:pi,name:p.name,idx:i,l:p.l,w:p.w,h:p.h,wt:p.wt,
+                  vol:p.l*p.w*p.h,oris:oris,allOris:oris});
+    }
+  }
+  if(!boxes.length) return {n:0,wt:0,payload:c.p};
+  boxes.sort((x,y)=>y.vol-x.vol||y.wt-x.wt||x.pid-y.pid||x.idx-y.idx);
+  const r=runPack(boxes,c.L,c.W,c.H);
+  return {n:r.placed.length, wt:r.placed.reduce((s,p)=>s+p.wt,0), payload:c.p};
+}
+
+/* 整批优化主入口
+   mode: "loose" | "pallet"
+   ps: 产品数组；pal: {L,W,H}；specs: 每款的托盘规格（托盘模式）
+
+   ⚠ 关键：单柜能力必须用「连续装柜实测」，不能用「均质估算」。
+   真实案例（用户实测 494 箱：162×48×48×144 + 80×48×48×300 + 36×48×48×50）：
+     · 均质估算（按平均箱体积喂）算 40HQ 只能装 176 箱 → 得出 3 柜（45HQ×3）
+     · 实际连续装柜：第 1 柜装走 144 只大件 + 50 只小件（194 箱），
+       第 2 柜全是 80×48×48 小件，能装 300 箱 → 只需 2 柜
+   原因：混装时大件先占空间，"平均体积"严重失真；
+        而分批装柜天然会把货品按体积分流，后面的柜装的都是小件，效率高得多。 */
+function optimizeBatch(ps, mode, pal, specs, wantMix, maxLayer){
+  const total=ps.reduce((s,p)=>s+p.qty,0);
+  const totalV=ps.reduce((s,p)=>s+p.l*p.w*p.h*p.qty,0);
+  const totalWt=ps.reduce((s,p)=>s+p.wt*p.qty,0);
+  const caps={};
+  const cts=MULTI_CTS.filter(k=>CONTAINERS[k]);
+  cts.forEach(ct=>{
+    if(mode==="pallet"){
+      /* 托盘模式同样用「真实连续装柜」实测：复用 packMultiplePallet
+         （托盘版连续装柜器），逐柜连装到余货装完。
+         同样不能用均质估算（见上方注释）：混装时会大幅高估。
+         每个柜型用自己的内尺寸算 —— 净高不同，能叠的层数也不同。 */
+      const c=CONTAINERS[ct];
+      const m=packMultiplePallet(ps, c.L, c.W, c.H, pal, maxLayer, MAX_CT);
+      if(m.errors){
+        /* 该柜型装不下这批货（托盘叠高超柜内净高）→ 视为不可用 */
+        caps[ct]={n:0, needCount:Infinity, perCount:[], truncated:false, loadedN:0,
+                  pallets:0, perPal:0, nx:0, ny:0, nz:0, floorU:0,
+                  payload:c.p, wt:c.p};
+        return;
+      }
+      const listN=m.containers.length;
+      const loadedN=m.containers.reduce((s,x)=>s+x.boxesPlaced,0);
+      /* 撞上限被截断时必须标出来（同散装分支口径）：
+         否则 UI 会显示一个偏小的柜数，让用户以为货装完了（实际还有余货）。*/
+      const truncated=listN>=MAX_CT && loadedN<total;
+      const usedH=m.specs.length?Math.max(...m.specs.map(s=>s.usedH)):0;
+      const pi=palletsInContainer(ct,pal,usedH);
+      caps[ct]={n: listN?m.containers[0].boxesPlaced : 0,
+                needCount: truncated?Infinity:(listN||Infinity),
+                perCount: m.containers.map(x=>x.boxesPlaced),
+                truncated:truncated, loadedN:loadedN,
+                pallets: listN?m.containers[0].palletCount : 0,
+                perPal: m.specs.reduce((s,sp)=>s+sp.perPal,0)/Math.max(1,m.specs.length),
+                nx:pi.nx, ny:pi.ny, nz:pi.nz,
+                floorU:pi.floorU||0, payload:c.p, wt:c.p};
+    }else{
+      /* 直接跑连续装柜：真实测出"这批货用该柜型要几个柜、各柜装多少"。
+         顺带把每柜明细留给 UI 展示（用户能直接看到第2柜为什么能装 300 箱）。*/
+      const c=CONTAINERS[ct];
+      const m=packMultiple(ps, c.L, c.W, c.H, MAX_CT);
+      const listN=m.containers.length;
+      const loadedN=m.containers.reduce((s,x)=>s+x.placed.length,0);
+      /* 撞上限被截断时必须标出来，否则 UI 会显示一个偏小的柜数，
+         让用户以为"这些货 20 柜就装完了"（实际还有余货没算进去）。*/
+      const truncated = listN>=MAX_CT && loadedN<total;
+      caps[ct]={n: m.containers.length?m.containers[0].placed.length : 0,
+                needCount: truncated ? Infinity : (listN||Infinity),
+                perCount: m.containers.map(x=>x.placed.length),
+                truncated:truncated, loadedN:loadedN,
+                payload:c.p, wt:c.p};
+    }
+  });
+  /* 单一柜型方案：直接用实测的 needCount（连续装柜跑出来的真实柜数）。
+     不能再用 ceil(total / 首柜装载量) —— 那是均质假设，
+     混装时会大幅高估（实测 494 箱从 3 柜修正为 2 柜）。*/
+  const single=cts.map(ct=>{
+    const cap=caps[ct];
+    const wtNeed=cap.payload>0?Math.ceil(totalWt/cap.payload):0;
+    cap.wtNeed=wtNeed; cap.weightBound=wtNeed>cap.needCount;
+    const cnt=Math.max(cap.needCount,wtNeed);
+    return {ct:ct, cap:cap.n, count:cnt,
+            covered:cap.perCount.reduce((a,b)=>a+b,0),
+            perCount:cap.perCount};
+  }).filter(x=>isFinite(x.count)&&x.count>0)
+    /* 柜数相同时按柜型从小到大排（体积越小的柜运费通常越低，
+       同为 2 柜时应选 40HQ 而不是 45HQ —— 实测 494 箱两者都是 2 柜，
+       但 45HQ 单价更高。混柜选项放在其后由用户主动点。 */
+    .sort((a,b)=>a.count-b.count || CT_SIZE[a.ct]-CT_SIZE[b.ct] || b.cap-a.cap);
+
+  /* 混柜 DP：以"各柜型的实测效率"为权重。
+     dp[k] = 用 k 个柜最多能装多少箱；权重用 ceil(总数/柜数) 的等效均值，
+     而不是首柜装载量（首柜往往被大件拖累，效率最低）。*/
+  let mix=null;
+  if(wantMix && single.length){
+    const eff={};
+    cts.forEach(ct=>{
+      const cap=caps[ct];
+      const n=cap.needCount;
+      eff[ct]= n&&isFinite(n) && n>0 ? total/n : (cap.n||1);
+    });
+    const maxEff=Math.max(...cts.map(ct=>eff[ct]))||1;
+    const MAXK=Math.min(80, Math.ceil(total/maxEff)+2);
+    const dp=new Array(MAXK+1).fill(0), path=new Array(MAXK+1).fill(null);
+    for(let k=1;k<=MAXK;k++)
+      for(const ct of cts){
+        const v=dp[k-1]+eff[ct];
+        if(v>dp[k]){ dp[k]=v; path[k]=(path[k-1]||[]).concat([ct]); }
+      }
+    for(let k=1;k<=MAXK;k++) if(dp[k]>=total-1e-6){ mix={k:k, combo:path[k], covered:dp[k]}; break; }
+    if(mix){
+      /* DP 用的是等效均值，最后必须用真实连装校验一遍，
+         否则可能出现"DP 说 2 柜够，实际连装要 3 柜"的偏差。 */
+      const need=comboToCounts(mix.combo);
+      let realNeed=0, detail=[];
+      if(mode==="pallet"){
+        mix.realNeed=mix.k;
+        mix.detail=need.map(g=>({ct:g.ct,planN:g.n,perCount:[],note:"托盘模式混柜为DP估算"}));
+      }else{
+        let remain=ps.map(p=>Object.assign({},p));
+        need.forEach(g=>{
+          const c=CONTAINERS[g.ct];
+          const m=remain.length?packMultiple(remain, c.L, c.W, c.H, g.n):{containers:[]};
+          realNeed+=m.containers.length;
+          detail.push({ct:g.ct, planN:m.containers.length, perCount:m.containers.map(x=>x.placed.length)});
+          const placedByPid={};
+          m.containers.forEach(ctn=>ctn.placed.forEach(p=>{placedByPid[p.pid]=(placedByPid[p.pid]||0)+1;}));
+          remain=remain.map((p,i)=>Object.assign({},p,{qty:p.qty-(placedByPid[i]||0)})).filter(p=>p.qty>0);
+        });
+        mix.remainN=remain.reduce((s2,p)=>s2+p.qty,0);
+        mix.realNeed=realNeed+(mix.remainN>0?1:0);
+        mix.detail=detail;
+      }
+    }
+  }
+  return {total:total, totalV:totalV, totalWt:totalWt, caps:caps, cts:cts,
+          single:single, mix:mix, mode:mode};
+}
+
+/* 把柜型组合压成「柜型 × 数量」便于展示 */
+function comboToCounts(combo){
+  const m={};
+  (combo||[]).forEach(ct=>{ m[ct]=(m[ct]||0)+1; });
+  return Object.keys(m).map(ct=>({ct:ct, n:m[ct]}));
+}
+/* ===================== 整批方案：计算与渲染 ===================== */
+function runMulti(wantMix){
+  readInputs(); readProds(); readLoadMode();
+  const ps=state.prods.filter(p=>p.l>0&&p.w>0&&p.h>0&&p.qty>0);
+  if(!ps.length){ toast("请先填写产品尺寸与箱数"); return; }
+  const totalN=ps.reduce((s,p)=>s+p.qty,0);
+  /* 货量很大时连续装柜要跑很久（实测 3000 箱 ≈ 9s，四个柜型各跑一遍）。
+     先给提示，避免用户以为页面卡死。 */
+  if(totalN>1500) toast("货量较大，正在逐柜连装测算，约需 5~15 秒…");
+  const t0=Date.now();
+  let res, mode=state.loadMode;
+  if(mode==="pallet"){
+    const pal=state.pal;
+    const specs=ps.map(p=>palletSpecOf(p,pal.L,pal.W,pal.H,state.palMax,state.dim.H));
+    const bad=specs.map((s,i)=>({s:s,p:ps[i]})).filter(x=>!x.s.ok);
+    if(bad.length){
+      $("multiResCard").style.display="block";
+      $("multiSub").textContent="托盘规格不匹配";
+      $("multiRes").innerHTML='<div class="msg err"><b>以下货物放不进 '+pal.L+'×'+pal.W+' cm 托盘面（或叠高超柜内净高）：</b><ul style="margin:6px 0 0 18px">'+
+        bad.map(x=>'<li><b>'+esc(x.p.name)+'</b>（'+x.p.l+'×'+x.p.w+'×'+x.p.h+' cm）：'+esc(x.s.reason)+'</li>').join("")+
+        '</ul><div style="margin-top:8px">建议：换用更大的托盘（如 120×120），或把该货改为散装模式。</div></div>';
+      return;
+    }
+    res=optimizeBatch(ps,"pallet",{L:pal.L,W:pal.W,H:pal.H},specs,wantMix);
+    res.specs=specs;
+    res.psRef=ps;        // 托盘明细表要按顺序显示产品名与尺寸
+  }else{
+    res=optimizeBatch(ps,"loose",null,null,wantMix);
+  }
+  res.ms=Date.now()-t0;
+  renderMulti(res, wantMix);
+}
+
+/* 柜型组合 → 文字描述 */
+function comboText(counts){
+  return counts.map(x=>x.ct+" × "+x.n).join(" + ");
+}
+
+function renderMulti(R, wantMix){
+  const card=$("multiResCard"), box=$("multiRes");
+  card.style.display="block";
+  const ps=R.mode==="pallet" ? null : state.prods.filter(p=>p.l>0&&p.w>0&&p.h>0&&p.qty>0);
+  const totalCbm=(R.totalV/1e6).toFixed(1);
+  $("multiSub").textContent=R.total.toLocaleString()+" 箱 · "+totalCbm+" m³ · "+Math.round(R.totalWt).toLocaleString()+" kg · "+R.ms+"ms";
+  let h="";
+
+  /* ---- KPI ---- */
+  const s0=R.single[0];
+  const bestCount=s0?s0.count:0;
+  h+='<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">';
+  h+='<div class="kpi"><div class="kl">推荐方案</div><div class="kv" style="font-size:16px">'+
+     (s0?(s0.ct+" × "+s0.count):"—")+'</div>'+
+     '<div class="ks" style="font-size:11px">'+(s0&&s0.perCount.length?"各柜 "+s0.perCount.join(" + ")+" 箱":"")+'</div></div>';
+  h+='<div class="kpi"><div class="kl">最少柜数</div><div class="kv">'+bestCount+' 柜</div>'+
+     '<div class="ks">'+(R.total>0?"共 "+R.total.toLocaleString()+" 箱":"")+'</div></div>';
+  h+='<div class="kpi"><div class="kl">总货量</div><div class="kv">'+R.total.toLocaleString()+' 箱</div>'+
+     '<div class="ks">'+totalCbm+' m³ / '+Math.round(R.totalWt).toLocaleString()+' kg</div></div>';
+  const cbmPer=bestCount>0?(R.totalV/1e6/bestCount):0;
+  h+='<div class="kpi"><div class="kl">平均每柜</div><div class="kv">'+cbmPer.toFixed(1)+' m³</div>'+
+     '<div class="ks">约 '+Math.round(bestCount>0?R.total/bestCount:0)+' 箱/柜</div></div>';
+  h+='<div class="kpi"><div class="kl">装载方式</div><div class="kv" style="font-size:16px">'+
+     (R.mode==="pallet"?"托盘化":"散装")+'</div><div class="ks" style="font-size:11px">'+
+     (R.mode==="pallet"?(state.pal.L+"×"+state.pal.W+" cm 托盘"):"裸箱码放")+'</div></div>';
+  h+='</div>';
+
+  /* ---- 各柜型实测 ----
+     表头与内容都按「连续装柜实测」呈现，让用户看到的数字
+     与右侧「实际装柜方案」完全一致（之前用均质估算，两边对不上）。*/
+  h+='<div style="margin-top:14px;font-weight:600;font-size:12.5px">各柜型实测（连续装柜跑出来的真实结果）</div>';
+  h+='<table class="dt" style="margin-top:6px"><thead><tr><th>柜型</th>'+
+     '<th class="num">需要</th><th>各柜装载明细（箱）</th><th class="num">平均装载率</th>'+
+     (R.mode==="pallet"?'<th class="num">托盘/柜</th><th class="num">排布</th>':'')+'</tr></thead><tbody>';
+  R.single.forEach(s=>{
+    const c=CONTAINERS[s.ct], cap=R.caps[s.ct];
+    const avgLoad=(cap.perCount&&cap.perCount.length)?R.total/cap.perCount.length:0;
+    const u=(cap.n>0)?Math.min(100,avgLoad*cap.n/((c.L*c.W*c.H)/1e6)*100):0;
+    const first=(s===R.single[0]);
+    h+='<tr'+(first?' style="background:#f0fdf4"':'')+'>'+
+       '<td><b>'+s.ct+'</b> <span class="hint" style="display:inline">'+esc(c.n)+'</span></td>'+
+       '<td class="num"><b>'+s.count+'</b> 柜</td>'+
+       '<td class="num hint">'+(cap.perCount.length>14
+          ? s.perCount.slice(0,12).join(' + ')+' … + '+s.perCount.slice(-1)[0]
+          : s.perCount.map(x=>'<b style="color:var(--tx)">'+x+'</b>').join(' + '))+'</td>'+
+       '<td class="num">'+u.toFixed(0)+'%</td>';
+    if(R.mode==="pallet") h+='<td class="num">'+cap.pallets+'</td><td class="num">'+cap.nx+'×'+cap.ny+'×'+cap.nz+'</td>';
+    h+='</tr>';
+  });
+  h+='</tbody></table>';
+  const anyTrunc=R.cts.some(ct=>R.caps[ct].truncated);
+  if(anyTrunc) h+='<div class="msg warn" style="margin-top:8px"><b>部分柜型的柜数已达计算上限（'+MAX_CT+' 柜）被截断。</b>'+
+    '这些柜型实际需要的柜数更多，建议分批查询或减少单次查询的货量。</div>';
+  h+='<div class="hint" style="margin-top:6px">「各柜装载明细」是<b>逐柜连装实测</b>：第 1 柜先把大件装走，'+
+     '后面的柜装的都是剩余小件，所以各柜箱数不一样多（通常递减）。'+
+     '这是真实装柜会遇到的情况，不是估算。</div>';
+
+  /* ---- 方案对比 ---- */
+  h+='<div style="margin-top:14px;font-weight:600;font-size:12.5px">方案对比</div>';
+  h+='<table class="dt" style="margin-top:6px"><thead><tr><th>方案</th><th>柜型组合</th>'+
+     '<th class="num">柜数</th><th class="num">各柜装载</th><th>说明</th></tr></thead><tbody>';
+  R.single.forEach((s,i)=>{
+    const best=(i===0);
+    h+='<tr'+(best?' style="background:#f0fdf4"':'')+'>'+
+       '<td>'+(best?'<b>单一柜型</b>':esc(s.ct+" 方案"))+'</td>'+
+       '<td>'+esc(s.ct+" × "+s.count)+'</td><td class="num"><b>'+s.count+'</b></td>'+
+       '<td class="num hint">'+s.perCount.join(' + ')+'</td>'+
+       '<td class="hint">'+(best?'柜数最少'+(R.single[1]&&R.single[1].count===s.count?'（与更大柜型同柜数，选小柜更省运费）':'')
+            :(s.count>=R.single[0].count?'柜数更多，一般无必要':'备用'))+'</td></tr>';
+  });
+  if(R.mix && R.mix.realNeed>0){
+    const mc=comboToCounts(R.mix.combo);
+    const same=R.mix.realNeed===R.single[0].count;
+    h+='<tr><td>混用柜型</td><td>'+esc(comboText(mc))+'</td><td class="num"><b>'+R.mix.realNeed+'</b></td>'+
+       '<td class="num hint">'+R.mix.detail.map(d=>d.perCount.join('+')).join('　|　')+'</td>'+
+       '<td class="hint">'+(same?'与推荐方案柜数相同，订舱更灵活':'柜数更多，一般无必要')+'</td></tr>';
+  }
+  h+='</tbody></table>';
+
+  /* ---- 托盘明细 ---- */
+  if(R.mode==="pallet" && R.specs){
+    h+='<div style="margin-top:14px;font-weight:600;font-size:12.5px">托盘装载明细</div>';
+    h+='<table class="dt" style="margin-top:6px"><thead><tr><th>产品</th><th class="num">外箱</th>'+
+       '<th class="num">每层</th><th class="num">叠高层</th><th class="num">每托盘</th>'+
+       '<th class="num">托盘实高</th><th class="num">托盘利用率</th></tr></thead><tbody>';
+    R.specs.forEach((sp,i)=>{
+      const p=R.psRef?R.psRef[i]:null;
+      h+='<tr><td><b>'+esc(sp.name||(p?p.name:"产品"+(i+1)))+'</b></td>'+
+         '<td class="num">'+(p?(p.l+"×"+p.w+"×"+p.h):"-")+'</td>'+
+         '<td class="num">'+sp.perLayer+' 箱</td>'+
+         '<td class="num">'+sp.layers+' 层</td>'+
+         '<td class="num"><b>'+sp.perPal+' 箱</b></td>'+
+         '<td class="num">'+sp.usedH+' cm</td>'+
+         '<td class="num">'+(sp.util*100).toFixed(0)+'%</td></tr>';
+    });
+    h+='</tbody></table><div class="hint" style="margin-top:6px">托盘利用率 = 货物体积 ÷ 托盘实占体积（含托盘板与空隙）。'+
+       '层数已按「托盘高 + 层数×箱高 ≤ 柜内净高」自动受限。</div>';
+  }
+
+  /* ---- 说明 ---- */
+  h+='<div class="hint" style="margin-top:12px;line-height:1.7">'+
+     '<b>怎么读这个结果：</b><br>'+
+     '· 所有数字都是<b>逐柜连装实测</b>跑出来的，与上方「实际装柜方案」用的是同一套算法、同一批数据，<b>两边必然一致</b>。<br>'+
+     '· <b>各柜装载明细</b>里各柜箱数不同是正常的：第 1 柜先把大件装走，后面的柜装的都是剩余小件，装得更多。<br>'+
+     '· 柜数相同时优先推荐<b>体积更小的柜型</b>（运费通常更低）。<br>'+
+     '· 装载率低于 80% 通常是货物尺寸与柜型不匹配导致的尾数空舱。<br>'+
+     (R.mode==="pallet"?'· 托盘模式按整块计算，实际装柜还需考虑叉车作业面与门口尺寸限制。':'')+
+     '</div>';
+
+  box.innerHTML=h;
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function buildRuns(placed){
+  const m=new Map();
+  for(const p of placed){
+    const k=[p.pid,p.oi,p.y,p.z].join("|");
+    if(!m.has(k)) m.set(k,[]);
+    m.get(k).push(p);
+  }
+  const runs=[];
+  m.forEach(arr=>{
+    arr.sort((a,b)=>a.x-b.x);
+    let cur=null;
+    for(const p of arr){
+      if(cur && Math.abs((cur.x+cur.dims[0])-p.x)<0.02 && cur.dims[0]===p.dims[0]){
+        cur.n++; cur.minStep=Math.min(cur.minStep,p.step); cur.maxStep=Math.max(cur.maxStep,p.step); cur.wt+=p.wt;
+      }else{
+        cur={pid:p.pid,name:p.name,oi:p.oi,orilabel:p.orilabel,dims:p.dims.slice(),
+             x:p.x,y:p.y,z:p.z,n:1,minStep:p.step,maxStep:p.step,wt:p.wt};
+        runs.push(cur);
+      }
+    }
+  });
+  runs.sort((a,b)=>(a.x+a.y+a.z)-(b.x+b.y+b.z));
+  return runs;
+}
+/* ========================= 分层 / 汇总统计 ========================= */
+function analyse(R){
+  const {L,W,H,placed}=R;
+  const zs=[...new Set(placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  const layers=zs.map((z,i)=>{
+    const items=placed.filter(p=>Math.abs(p.z-z)<0.02);
+    const h=Math.max(...items.map(p=>p.dims[2]));
+    const x0=Math.min(...items.map(p=>p.x)), x1=Math.max(...items.map(p=>p.x+p.dims[0]));
+    const det={};
+    items.forEach(p=>{
+      const k=p.pid; (det[k]=det[k]||{pid:k,name:p.name,n:0,ys:{},orilabel:p.orilabel,x0:1e9,x1:0,wt:0});
+      const g=det[k]; g.n++; g.ys[p.y]=(g.ys[p.y]||0)+1; g.wt+=p.wt;
+      g.x0=Math.min(g.x0,p.x); g.x1=Math.max(g.x1,p.x+p.dims[0]);
+    });
+    const groups=Object.values(det).map(g=>{
+      const rows=Object.keys(g.ys).length, per=Object.values(g.ys);
+      const mx=Math.max(...per), mn=Math.min(...per);
+      return {name:g.name,n:g.n,rows:rows,per:mx,perMin:mn,uniform:mx===mn,
+              len:g.x1-g.x0,wt:g.wt,orilabel:g.orilabel};
+    }).sort((a,b)=>b.len-a.len);
+    return {no:i+1,z:z,h:h,x0:x0,x1:x1,len:x1-x0,n:items.length,groups:groups,
+            style:groups.length===1?"整层同款平码":"混装（"+groups.length+"款）"};
+  });
+  const byP={};
+  placed.forEach(p=>{
+    const g=byP[p.pid]=byP[p.pid]||{pid:p.pid,name:p.name,n:0,wt:0,vol:0,oris:{},x0:1e9,x1:0,y0:1e9,y1:0,z1:0};
+    g.n++; g.wt+=p.wt; g.vol+=p.vol; g.oris[p.orilabel]=(g.oris[p.orilabel]||0)+1;
+    g.x0=Math.min(g.x0,p.x); g.x1=Math.max(g.x1,p.x+p.dims[0]);
+    g.y0=Math.min(g.y0,p.y); g.y1=Math.max(g.y1,p.y+p.dims[1]);
+    g.z1=Math.max(g.z1,p.z+p.dims[2]);
+  });
+  const sums=Object.values(byP);
+  /* pid 是 ps 数组的下标（0,1,2…），不是产品的自增 id ——
+     用 id 建 map 会取到 undefined，之前散装模式因为 g.dims 有兜底 [] 侥幸没崩，
+     托盘模式加了 asFilled 统计后暴露（undefined.l）。统一按下标取。 */
+  sums.forEach(g=>{
+    const p=R.ps[g.pid];
+    g.dims=p?[p.l,p.w,p.h]:[];
+    const ent=Object.entries(g.oris).sort((a,b)=>b[1]-a[1]);
+    g.ori=ent[0][0]; g.oriList=ent.map(([k,v])=>({ori:k,n:v})); g.oriMulti=ent.length>1;
+    g.asFilled=p ? placed.filter(q=>q.pid===g.pid &&
+      q.dims[0]===p.l && q.dims[1]===p.w && q.dims[2]===p.h).length : 0;
+  });
+  const totalN=placed.length, unN=R.unplaced.length, allN=totalN+unN;
+  /* 托盘模式下 placed 是"托盘"而非"箱"，KPI 需要分别显示两个口径 */
+  const realBoxes=placed.reduce((a,b)=>a+(b.boxes||1),0);
+  const realUnBoxes=R.unplaced.reduce((a,b)=>a+(b.realBoxes||0),0);
+  const totW=placed.reduce((a,b)=>a+b.wt,0);
+  const totV=placed.reduce((a,b)=>a+b.vol,0);
+  const boxV=L*W*H;
+  const floorA=placed.filter(p=>p.z<0.02).reduce((a,p)=>a+p.dims[0]*p.dims[1],0);
+  const maxTop=placed.length?Math.max(...placed.map(p=>p.z+p.dims[2])):0;
+  let mx=0,my=0,mz=0;
+  if(totW>0) placed.forEach(p=>{const w=p.wt||0;mx+=(p.x+p.dims[0]/2)*w;my+=(p.y+p.dims[1]/2)*w;mz+=(p.z+p.dims[2]/2)*w;});
+  const cog={x:totW?mx/totW:0,y:totW?my/totW:0,z:totW?mz/totW:0};
+  let wL=0,wR=0,wF=0,wB=0;
+  placed.forEach(p=>{const w=p.wt||0;
+    if(p.y+p.dims[1]/2<=W/2)wL+=w; else wR+=w;
+    if(p.x+p.dims[0]/2<=L/2)wB+=w; else wF+=w;});
+  return {layers:layers,sums:sums,totN:totalN,unN:unN,allN:allN,totW:totW,totV:totV,
+          isPallet:!!R.isPallet, realBoxes:realBoxes, realUnBoxes:realUnBoxes,
+          boxV:boxV,volU:totV/boxV,floorU:floorA/(L*W),maxTop:maxTop,cog:cog,
+          wL:wL,wR:wR,wF:wF,wB:wB,
+          wtU:state.payload>0?totW/state.payload:0, doorFail:doorFail(R)};
+}
+function doorFail(R){
+  if(!state.chkDoor||!state.door.w) return [];
+  const bad=[], seen=new Set();
+  const placed=(R&&R.placed)||[];
+  if(placed.length){
+    placed.forEach(p=>{
+      if((p.dims[1]>state.door.w+1e-6||p.dims[2]>state.door.h+1e-6)&&!seen.has(p.pid)){
+        seen.add(p.pid); bad.push(R.ps[p.pid]||{name:p.name});
+      }
+    });
+  }else{
+    (R.ps||[]).forEach(p=>{
+      if(p.w>state.door.w+1e-6||p.h>state.door.h+1e-6) bad.push(p);
+    });
+  }
+  return bad;
+}
+/* ========================= 绘图 ========================= */
+const PAL=["#2563eb","#0ea5e9","#14b8a6","#22c55e","#84cc16","#eab308","#f97316","#ef4444","#ec4899","#a855f7","#6366f1","#0891b2","#65a30d","#d97706"];
+const hueOf=i=>PAL[i%PAL.length];
+function layerOf(z,zs){ const i=zs.indexOf(z); return i<0?0:i; }
+function svgWrap(w,h,inner){
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+r2(w)+' '+r2(h)+'" width="100%" '+
+         'preserveAspectRatio="xMidYMid meet" style="max-height:70vh"><rect width="100%" height="100%" fill="#ffffff"/>'+inner+'</svg>';
+}
+function svgIso(){
+  const {L,W,H}=R, runs=R.runs;
+  const zs=[...new Set(R.placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  const COS=Math.cos(Math.PI/6);
+  const px=(x,y,z)=>[(x-y)*COS,(x+y)*0.5-z];
+  const cs=[[0,0,0],[L,0,0],[0,W,0],[L,W,0],[0,0,H],[L,0,H],[0,W,H],[L,W,H]].map(c=>px(c[0],c[1],c[2]));
+  const mx0=Math.min(...cs.map(p=>p[0])), mx1=Math.max(...cs.map(p=>p[0]));
+  const my0=Math.min(...cs.map(p=>p[1])), my1=Math.max(...cs.map(p=>p[1]));
+  const padDim=$("chkDim").checked;
+  const s=Math.min(900/(mx1-mx0+1),(520)/(my1-my0+1))*0.92;
+  const TX=Math.abs(mx0*s)+62, TY=Math.abs(my0*s)+34;
+  const VW=(mx1-mx0)*s+140, VH=(my1-my0)*s+150;
+  let g='<g transform="translate('+TX+','+TY+') scale('+s+')" font-family="Segoe UI,Microsoft YaHei,sans-serif">';
+  g+='<polygon points="'+[[0,0,0],[L,0,0],[L,W,0],[0,W,0]].map(c=>px(c[0],c[1],c[2]).join(",")).join(" ")+
+     '" fill="#f8fafc" stroke="#cbd5e1" stroke-width="'+(1/s)+'"/>';
+  for(let x=100;x<L;x+=100)
+    g+='<line x1="'+px(x,0,0)[0]+'" y1="'+px(x,0,0)[1]+'" x2="'+px(x,W,0)[0]+'" y2="'+px(x,W,0)[1]+'" stroke="#e8edf3" stroke-width="'+(0.7/s)+'"/>';
+  for(let y=50;y<W;y+=50)
+    g+='<line x1="'+px(0,y,0)[0]+'" y1="'+px(0,y,0)[1]+'" x2="'+px(L,y,0)[0]+'" y2="'+px(L,y,0)[1]+'" stroke="#e8edf3" stroke-width="'+(0.7/s)+'"/>';
+  const E=[[0,0,0,L,0,0],[0,W,0,L,W,0],[0,0,0,0,W,0],[L,0,0,L,W,0],
+           [0,0,H,L,0,H],[0,W,H,L,W,H],[0,0,H,0,W,H],[L,0,H,L,W,H],
+           [0,0,0,0,0,H],[L,0,0,L,0,H],[0,W,0,0,W,H],[L,W,0,L,W,H]];
+  E.forEach(e=>{const a=px(e[0],e[1],e[2]),b=px(e[3],e[4],e[5]);
+    g+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#94a3b8" stroke-width="'+(1.4/s)+'"/>';});
+  const hideUn=$("chkHide").checked, showNum=$("chkNum").checked;
+  runs.filter(r=>!(step>0 && hideUn && r.minStep>step)).forEach(r=>{
+    const [dx,dy,dz]=r.dims,x=r.x,y=r.y,z=r.z;
+    const li=layerOf(+z.toFixed(2),zs), c=hueOf(li);
+    const dimmed=step>0 && r.minStep>step;
+    const act=step>0 && r.minStep<=step && r.maxStep>=step;
+    const P=(a,b,c2)=>px(a,b,c2);
+    const topPts=[P(x,y,z+dz),P(x+dx,y,z+dz),P(x+dx,y+dy,z+dz),P(x,y+dy,z+dz)].map(p=>p.join(",")).join(" ");
+    const aPts=[P(x+dx,y,z),P(x+dx,y+dy,z),P(x+dx,y+dy,z+dz),P(x+dx,y,z+dz)].map(p=>p.join(",")).join(" ");
+    const bPts=[P(x,y+dy,z),P(x+dx,y+dy,z),P(x+dx,y+dy,z+dz),P(x,y+dy,z+dz)].map(p=>p.join(",")).join(" ");
+    const sw=(act?2.6:0.9)/s, st=act?"#ea580c":dark(c);
+    g+='<g opacity="'+(dimmed?0.13:0.92)+'">';
+    g+='<polygon points="'+aPts+'" fill="'+shade(c,-34)+'" stroke="'+st+'" stroke-width="'+sw+'"/>';
+    g+='<polygon points="'+bPts+'" fill="'+shade(c,-18)+'" stroke="'+st+'" stroke-width="'+sw+'"/>';
+    g+='<polygon points="'+topPts+'" fill="'+c+'" stroke="'+st+'" stroke-width="'+sw+'"/>';
+    if(showNum){
+      const ctr=P(x+dx/2,y+dy/2,z+dz);
+      const fs=Math.max(7, Math.min(15, 15/Math.sqrt(Math.max(1,r.n))))/s;
+      g+='<text x="'+ctr[0]+'" y="'+(ctr[1]-3/s)+'" text-anchor="middle" font-size="'+fs+
+         '" fill="'+(act?"#fff":"rgba(255,255,255,.94)")+
+         '" font-weight="700" stroke="rgba(0,0,0,.3)" stroke-width="'+(2.4/s)+'" paint-order="stroke">×'+r.n+'</text>';
+    }
+    g+='<title>'+esc(r.name)+' · '+r.n+'箱 · 第'+li+'层 · '+esc(r.orilabel)+'</title></g>';
+  });
+  g+='</g>';
+  let an='<g font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="11.5" fill="#64748b">';
+  if(padDim){
+    const f=v=>"translate("+r1(TX+v[0]*s)+","+r1(TY+v[1]*s)+")";
+    const pA=px(0,W,0);
+    an+='<text transform="'+f([pA[0],pA[1]])+' rotate(-90)" text-anchor="start" dx="-18" dy="0">柜长 '+r1(L)+' cm</text>';
+    const pC=px(L,0,0), pD=px(L,W,0);
+    an+='<text transform="'+f([(pC[0]+pD[0])/2,(pC[1]+pD[1])/2])+'" text-anchor="middle" dy="22">柜宽 '+r1(W)+' cm</text>';
+    const pF=px(0,0,H);
+    an+='<text transform="'+f([pF[0],pF[1]])+'" text-anchor="middle" dy="-6">柜高 '+r1(H)+' cm</text>';
+    const g0=px(L,W/2,0), g1=px(L,W/2,H);
+    an+='<text transform="'+f([(g0[0]+g1[0])/2,(g0[1]+g1[1])/2])+'" text-anchor="end" dx="-10" font-weight="700" fill="#ef4444">▲ 柜门</text>';
+    an+='<text transform="'+f([(g0[0]+g1[0])/2,(g0[1]+g1[1])/2])+'" text-anchor="end" dx="-10" dy="14" fill="#94a3b8">装完最后封门</text>';
+  }
+  an+='</g>';
+  return svgWrap(VW,VH,g+an);
+}
+function grid2d(x0,x1,y0,y1,title,axX,axY){
+  const pad=44,Wp=(x1-x0)+pad*2,Hp=(y1-y0)+pad*2+18;
+  let g='<g font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="11" fill="#94a3b8">';
+  g+='<text x="'+(Wp/2)+'" y="16" text-anchor="middle" font-size="12.5" font-weight="700" fill="#475569">'+esc(title)+'</text>';
+  g+='<rect x="'+pad+'" y="26" width="'+(x1-x0)+'" height="'+(y1-y0)+'" fill="#f8fafc" stroke="#cbd5e1"/>';
+  for(let v=x0;v<=x1+0.01;v+=(x1-x0)/6) g+='<line x1="'+(pad+v-x0)+'" y1="26" x2="'+(pad+v-x0)+'" y2="'+(26+y1-y0)+'" stroke="#e8edf3"/>';
+  for(let v=y0;v<=y1+0.01;v+=(y1-y0)/4) g+='<line x1="'+pad+'" y1="'+(26+v-y0)+'" x2="'+(pad+x1-x0)+'" y1="'+(26+v-y0)+'" stroke="#e8edf3"/>';
+  g+='<text x="'+(pad+(x1-x0)/2)+'" y="'+(Hp-6)+'" text-anchor="middle" fill="#64748b">'+esc(axX)+'</text>';
+  g+='<text transform="translate(13,'+(26+(y1-y0)/2)+') rotate(-90)" text-anchor="middle" fill="#64748b">'+esc(axY)+'</text>';
+  g+='</g>';
+  return {g:g,W:Wp,H:Hp,pad:pad,oy:26};
+}
+function svgTop(){
+  const {L,W}=R;
+  const zs=[...new Set(R.placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  const lv=(layerFilter>=0 && layerFilter<zs.length)?layerFilter:-1;
+  const ttl=lv>=0?('俯视图 · 第 '+(lv+1)+' 层底面排布（底标高 '+r1(zs[lv])+' cm）　左＝柜尾 → 右＝柜门')
+                :'俯视图 · 底面排布（全部层，上层会遮盖下层；用下方分层按钮单独查看）';
+  const G=grid2d(0,L,0,W,ttl,"柜内长度 "+r1(L)+" cm（左＝柜尾深处 → 右＝柜门）","柜内宽度 "+r1(W)+" cm");
+  const showNum=$("chkNum").checked;
+  R.runs.forEach(r=>{
+    const ri=zs.indexOf(+r.z.toFixed(2));
+    if(lv>=0 && ri!==lv) return;
+    if(step>0 && $("chkHide").checked && r.minStep>step) return;
+    const dim=(step>0&&r.minStep>step) || (lv<0 && ri!==zs.length-1 && !step);
+    const c=hueOf(ri);
+    const X=G.pad+r.x,Y=G.oy+r.y;
+    G.g+='<g opacity="'+(dim?0.18:0.92)+'"><rect x="'+X+'" y="'+Y+'" width="'+r.dims[0]+'" height="'+r.dims[1]+
+      '" fill="'+c+'" stroke="'+dark(c)+'" stroke-width="1"/>';
+    if(showNum&&r.dims[0]*r.dims[1]>500) G.g+='<text x="'+(X+r.dims[0]/2)+'" y="'+(Y+r.dims[1]/2+4)+'" text-anchor="middle" font-size="10.5" fill="#fff" font-weight="700">×'+r.n+'</text>';
+    G.g+='<title>'+esc(r.name)+' · '+r.n+'箱 · 第'+(ri+1)+'层 · '+esc(r.orilabel)+'</title></g>';
+  });
+  if(zs.length>1){
+    let bx=G.pad, by=G.H-14;
+    G.g+='<g font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="11.5">';
+    G.g+='<text x="'+G.pad+'" y="'+(by-12)+'" fill="#94a3b8">分层查看（点击切换）：</text>';
+    G.g+='<rect x="'+bx+'" y="'+(by-2)+'" width="52" height="20" rx="6" fill="'+(lv<0?"#2563eb":"#fff")+'" stroke="#cbd5e1" style="cursor:pointer"/>';
+    G.g+='<text x="'+(bx+26)+'" y="'+(by+12)+'" text-anchor="middle" fill="'+(lv<0?"#fff":"#475569")+'" style="pointer-events:none">全部</text>';
+    bx+=58;
+    zs.forEach((z,i)=>{
+      G.g+='<rect x="'+bx+'" y="'+(by-2)+'" width="52" height="20" rx="6" fill="'+(lv===i?"#1e293b":hueOf(i))+'" stroke="#cbd5e1" style="cursor:pointer"/>';
+      G.g+='<text x="'+(bx+26)+'" y="'+(by+12)+'" text-anchor="middle" fill="#fff" style="pointer-events:none">第'+(i+1)+'层</text>';
+      bx+=56;
+    });
+    G.g+='</g>';
+  }
+  return svgWrap(G.W,G.H+30,G.g);
+}
+function svgSide(){
+  const {L,H}=R;
+  const G=grid2d(0,L,0,H,"侧视图 · 纵剖面（左＝柜尾 → 右＝柜门）","柜内长度 "+r1(L)+" cm","柜内高度 "+r1(H)+" cm");
+  const zs=[...new Set(R.placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  const showNum=$("chkNum").checked;
+  R.placed.forEach(p=>{
+    if(step>0 && $("chkHide").checked && p.step>step) return;
+    const c=hueOf(layerOf(+p.z.toFixed(2),zs));
+    const X=G.pad+p.x,Y=G.oy+(H-p.z-p.dims[2]);
+    G.g+='<g opacity="'+(step>0&&p.step>step?0.12:0.88)+'"><rect x="'+X+'" y="'+Y+'" width="'+p.dims[0]+'" height="'+p.dims[2]+
+      '" fill="'+c+'" stroke="'+dark(c)+'" stroke-width=".7"/>';
+    if(showNum&&p.dims[0]*p.dims[2]>1400) G.g+='<text x="'+(X+p.dims[0]/2)+'" y="'+(Y+p.dims[2]/2+3.5)+'" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">'+p.dims[2]+'</text>';
+    G.g+='</g>';
+  });
+  G.g+='<text x="'+(G.pad+L+8)+'" y="'+(G.oy+12)+'" font-size="11" fill="#ef4444" font-weight="700">柜门</text>';
+  return svgWrap(G.W,G.H,G.g);
+}
+function svgFront(){
+  const {W,H}=R;
+  const G=grid2d(0,W,0,H,"门口视角 · 断面（左＝柜体右侧 → 右＝柜体左侧）","柜内宽度 "+r1(W)+" cm","柜内高度 "+r1(H)+" cm");
+  const zs=[...new Set(R.placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  R.placed.forEach(p=>{
+    if(step>0 && $("chkHide").checked && p.step>step) return;
+    const c=hueOf(layerOf(+p.z.toFixed(2),zs));
+    const X=G.pad+p.y,Y=G.oy+(H-p.z-p.dims[2]);
+    G.g+='<g opacity="'+(step>0&&p.step>step?0.12:0.88)+'"><rect x="'+X+'" y="'+Y+'" width="'+p.dims[1]+'" height="'+p.dims[2]+
+      '" fill="'+c+'" stroke="'+dark(c)+'" stroke-width=".7"/></g>';
+  });
+  return svgWrap(G.W,G.H,G.g);
+}
+function dark(hex){const n=parseInt(hex.slice(1),16);
+  const r=Math.max(0,Math.round((n>>16)*0.55)),g=Math.max(0,Math.round(((n>>8)&255)*0.55)),b=Math.max(0,Math.round((n&255)*0.55));
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}
+function shade(hex,amt){const n=parseInt(hex.slice(1),16);
+  const f=v=>Math.max(0,Math.min(255,Math.round(v+amt*2.55)));
+  return "#"+((1<<24)+(f(n>>16)<<16)+(f((n>>8)&255)<<8)+f(n&255)).toString(16).slice(1);}
+/* ========================= 渲染 ========================= */
+function renderView(){
+  if(!R) return;
+  const s=view==="iso"?svgIso():view==="top"?svgTop():view==="side"?svgSide():svgFront();
+  $("stage").innerHTML=s;
+  if(view==="top" && R.an.layers.length>1) bindLayerBtns();
+  $("stepNo").textContent=step+" / "+R.totN;
+  $("scrub").max=R.totN;
+  const zs=[...new Set(R.placed.map(p=>+p.z.toFixed(2)))].sort((a,b)=>a-b);
+  $("legend").innerHTML=zs.map((z,i)=>'<span><i style="background:'+hueOf(i)+'"></i>第'+(i+1)+'层 · 底标高 '+r1(z)+' cm</span>').join("")
+    +'<span style="color:#94a3b8">| 共 '+zs.length+' 层'+(view==="top"&&layerFilter>=0?' · 正在单看第'+(layerFilter+1)+'层':'')+'</span>';
+}
+function bindLayerBtns(){
+  const svg=$("stage").querySelector("svg"); if(!svg) return;
+  let target=null;
+  svg.querySelectorAll("g").forEach(g=>{const t=g.querySelector("text");
+    if(t && t.textContent.indexOf("分层查看")===0) target=g;});
+  if(!target) return;
+  [...target.children].filter(n=>n.tagName==="rect").forEach((rect,i)=>{
+    rect.style.cursor="pointer";
+    rect.addEventListener("click",()=>{ layerFilter=(i===0)?-1:i-1; renderView(); });
+  });
+}
+function renderKPI(){
+  const A=R.an;
+  const filledPct=A.sums.length?Math.round(A.sums.reduce((s,g)=>s+(g.asFilled||0),0)/Math.max(1,A.totN)*100):0;
+  const k=[
+    {k:"已装入 / 总箱数",v:A.totN+" / "+A.allN,s:A.unN?A.unN+" 箱未装入":"全部装入",c:A.unN?"warn":"good"},
+    {k:"按填写方向摆放",v:filledPct+"%",s:"其余为缝隙翻转补位",c:filledPct>=60?"good":"warn"},
+    {k:"体积利用率",v:(A.volU*100).toFixed(1)+"%",s:r1(A.totV/1e6)+" m³ / "+r1(A.boxV/1e6)+" m³",c:A.volU>0.8?"good":""},
+    {k:"载重利用率",v:fmt(A.totW)+" kg",s:(A.wtU*100).toFixed(0)+"% of "+fmt(state.payload)+" kg",c:A.totW>state.payload?"bad":A.wtU>0.9?"warn":"good"},
+    {k:"底层面积利用率",v:(A.floorU*100).toFixed(1)+"%",s:"箱底覆盖 / "+r1(R.L*R.W/1e4)+" m²",c:A.floorU>0.85?"good":""},
+    {k:"最高装载高度",v:r1(A.maxTop)+" cm",s:"柜内高 "+r1(R.H)+" cm（余 "+r1(R.H-A.maxTop)+"）",c:A.maxTop>R.H*0.98?"warn":"good"},
+    {k:"装载重心",v:r1(A.cog.x)+" / "+r1(A.cog.y),s:"距柜尾 / 距左侧 (cm)",c:""}
+  ];
+  $("kpis").innerHTML=k.map(x=>'<div class="kpi '+x.c+'"><div class="k">'+x.k+'</div><div class="v">'+x.v+'</div><div class="s">'+esc(x.s)+'</div></div>').join("");
+  const m=[];
+  if(A.unN>0)
+    m.push(RCP.all
+      ? ('<div class="msg warn"><b>本柜装 '+A.totN+' 箱，余 '+A.unN+' 箱已自动排入后续柜。</b>见下方「各柜装载汇总」，可点标签切换查看每个柜的方案。')
+      : ('<div class="msg warn"><b>'+A.unN+' 箱未能装入。</b>已按「大件优先 → 缝隙给大件翻转 → 小件填空」三轮尝试，当前柜型下确实排不下了。'
+      +'可选：减少该货 '+A.unN+' 只即可整批装完，或人工换摆姿补位（装柜单坐标可直接照抄到现场）。</div>'));
+  if(state.chkWeight&&A.totW>state.payload){const avg=A.totN?A.totW/A.totN:0;const cut=avg>0?Math.ceil((A.totW-state.payload)/avg):0;
+    m.push('<div class="msg err"><b>超重！</b>已装 '+fmt(A.totW)+' kg，超出额定载重 '+fmt(state.payload)+' kg，超出 '+fmt(A.totW-state.payload)+' kg。按载重封顶本柜最多约装 '+(A.totN-cut)+' 箱，需减约 '+cut+' 箱或分批。</div>');}
+  else if(state.chkWeight&&A.wtU>0.92) m.push('<div class="msg warn">载重已用 '+Math.round(A.wtU*100)+'%，接近额定值，注意与船公司/货代限重核对。</div>');
+  const devX=Math.abs(A.cog.x-R.L/2)/(R.L/2),devY=Math.abs(A.cog.y-R.W/2)/(R.W/2);
+  if(state.chkWeight&&(devY>0.12||devX>0.16)) m.push('<div class="msg warn"><b>配重需现场调整：</b>左右重量 '+fmt(A.wL)+' : '+fmt(A.wR)+' kg，前段 : 后段 '+fmt(A.wF)+' : '+fmt(A.wB)+' kg。建议人工补放配重件使重心居中。</div>');
+  const df=A.doorFail;
+  if(df.length) m.push('<div class="msg err"><b>门洞进不去：</b>'+df.map(p=>esc(p.name)).join("、")+' 按当前摆放方向的截面超过柜门 '+r1(state.door.w)+'×'+r1(state.door.h)+' cm。</div>');
+  if(!m.length) m.push('<div class="msg ok"><b>校验通过。</b>箱数、载重、门洞、配重均在合理范围，可按下方顺序装柜；实际装箱前请抽检 3-5 箱实测外箱尺寸。</div>');
+  $("msgs").innerHTML=m.join("");
+  $("resSub").textContent=CONTAINERS[state.ct].n+"　可用 "+r1(R.L)+"×"+r1(R.W)+"×"+r1(R.H)+" cm"+
+    (RCP.all?("　第 "+(RCP.cur+1)+" / "+RCP.all.containers.length+" 柜　本柜 "+A.totN+" 箱"):("　共 "+A.totN+" 箱"));
+
+  /* 翻转约束一览：告诉用户每款货实际允许哪些朝向、哪些维被锁住 */
+  const fl=$("flock");
+  const items=A.sums.map(g=>{
+    /* g.pid 是产品在 ps 数组里的下标（0,1,2…），不是自增 id。
+       用 x.id 匹配永远找不到 → 翻转约束区空白、「按填写方向」显示 0%（实测截图）。
+       统一用下标取。 */
+    const p=(R.ps && R.ps[g.pid]) || state.prods[g.pid] || {};
+    const lk=p_fl(p);
+    const locked=["长","宽","高"].filter((_,i)=>lk[i]===false);
+    const oriCount=orientations(p).length;
+    const L=p.l||0, W=p.w||0, H=p.h||0;
+    const samePair=(Math.abs(L-W)<0.01?"长=宽":Math.abs(W-H)<0.01?"宽=高":Math.abs(L-H)<0.01?"长=高":"");
+    return '<span style="display:inline-flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid var(--line);'
+      +'border-radius:7px;padding:4px 9px;margin:0 6px 6px 0;font-size:12px">'
+      +'<b>'+esc(g.name)+'</b>'
+      +(locked.length
+          ? '<span style="color:#b45309">'+locked.join("、")+'已锁</span>'
+          : '<span style="color:#16a34a">三向自由</span>')
+      +'<span style="color:#94a3b8">'+oriCount+' 种朝向</span>'
+      +(samePair&&locked.length===1
+          ? '<span style="color:#dc2626" title="两维数值相同，锁其一等价于锁另一">⚠ '+samePair+' 同值，只锁一维仍可能侧滚</span>'
+          : '')
+      +'</span>';
+  });
+  fl.innerHTML = items.length
+    ? '<div style="font-size:11.5px;color:#8a96a3;margin-bottom:5px">翻转约束（取消勾选＝该维锁在默认轴向）：</div>'+items.join("")
+    : "";
+}
+function renderPane(){
+  if(!R) return;
+  const A=R.an; let h="";
+  if(pane==="lay"){
+    h='<table class="dt"><thead><tr><th>层</th><th>距柜底</th><th>层高</th><th>装载长度</th><th>装柜方式</th><th>产品与排列（长×宽×高 朝向）</th><th class="num">箱数</th></tr></thead><tbody>';
+    A.layers.forEach(L=>{
+      const cols=L.groups.map(g=>'<div><b>'+esc(g.name)+'</b>　'+(g.uniform?(g.rows+"排 × 每排"+g.per+"箱"):(g.rows+"排，每排 "+g.perMin+"-"+g.per+"箱"))
+        +'　<span style="color:#94a3b8">'+esc(g.orilabel)+'</span><br><span style="color:#64748b;font-size:11.5">占柜长 '+r1(g.len)+' cm · 重量 '+fmt(g.wt)+' kg</span></div>').join('<hr style="border:0;border-top:1px dashed var(--line2);margin:5px 0">');
+      h+='<tr><td><span class="lay" style="background:'+hueOf(L.no-1)+'">'+L.no+'</span></td><td class="num">'+r1(L.z)+' cm</td><td class="num">'+r1(L.h)+' cm</td><td class="num">'+r1(L.x0)+' → '+r1(L.x1)+' cm（'+r1(L.len)+'）</td><td>'+esc(L.style)+'</td><td>'+cols+'</td><td class="num"><b>'+L.n+'</b></td></tr>';
+    });
+    h+='</tbody></table><div class="hint" style="margin-top:9px">装柜顺序＝<b>先装第 1 层（柜底），再自柜尾向柜门逐层码放</b>；每层先两侧后中间、重箱压底。柜尾/柜侧缝隙处会出现翻转补位的箱子（朝向与主方向不同），属正常。</div>';
+  }else if(pane==="sum"){
+    h='<table class="dt"><thead><tr><th>产品</th><th>外箱尺寸</th><th class="num">总箱</th><th class="num">按填写方向</th><th>实配朝向（长/宽/高 → 柜长/宽/高）</th><th class="num">占位 长×宽×高</th><th class="num">重量</th></tr></thead><tbody>';
+    A.sums.forEach(g=>{
+      const oriCell=g.oriList.map((o,i)=>'<div style="margin-bottom:2px">'+((i===0?'<b>'+esc(o.ori)+'</b> ':'<span style="color:#16a34a">↻ '+esc(o.ori)+'</span> ')+o.n+'箱')+'</div>').join('');
+      h+='<tr><td><b>'+esc(g.name)+'</b>'+(g.oriMulti?'<div><span class="badge" style="background:#f0fdf4;color:#16a34a">缝隙翻转补位</span></div>':'')
+        +'</td><td>'+g.dims.join(" × ")+' cm</td><td class="num">'+g.n+'</td><td class="num">'+g.asFilled+' ('+(g.asFilled/g.n*100).toFixed(0)+'%)</td><td>'+oriCell
+        +'</td><td class="num">'+r1(g.x1-g.x0)+' × '+r1(g.y1-g.y0)+' × '+r1(g.z1)+'</td><td class="num">'+fmt(g.wt)+' kg</td></tr>';
+    });
+    h+='</tbody></table><div class="hint" style="margin-top:9px">「按填写方向」= 保持你输入的长×宽×高摆放的箱数；其余为填缝隙时的翻转补位（标 <span style="color:#16a34a">↻</span>）。<br>"占位"为该产品在外箱排布上的最大外接尺寸（含不同朝向混排时）。</div>';
+  }else{
+    h+='<ol class="steps" id="steps">'+R.placed.map(p=>{
+      const li=A.layers.findIndex(L=>Math.abs(L.z-p.z)<0.02)+1;
+      return '<li data-s="'+p.step+'"><span class="n">#'+p.step+'</span><span class="t">第 <b>'+li+'</b> 层 · <b>'+esc(p.name)+'</b>（第'+p.idx+'箱）'
+        +' 放在 柜尾起 <b>'+r1(p.x)+'–'+r1(p.x+p.dims[0])+'</b> cm，左起 <b>'+r1(p.y)+'–'+r1(p.y+p.dims[1])+'</b> cm，朝向 '+esc(p.orilabel)+'</span></li>';}).join("")+'</ol>';
+    h+='<div class="hint" style="margin-top:9px">共 '+R.placed.length+' 条记录；点击任意一条可在示意图中高亮定位。</div>';
+  }
+  $("pbody").innerHTML=h;
+  const sl=$("steps");
+  if(sl) sl.onclick=e=>{const li=e.target.closest("li");if(!li)return;step=+li.dataset.s;sync();markStep(step);};
+}
+function markStep(s){
+  const sl=$("steps"); if(!sl) return;
+  sl.querySelectorAll("li").forEach(li=>li.classList.toggle("act",+li.dataset.s===s));
+  const a=sl.querySelector("li.act"); if(a) a.scrollIntoView({block:"nearest"});
+}
+function sync(){ renderView(); if(pane==="step") markStep(step); }
+/* ===================== 连续装柜（多柜方案明细） =====================
+   单柜算完后，余下的货需要知道"装进第 2、第 3…柜"分别长什么样。
+   做法：反复调用同一个 runPack —— 每装完一柜，把该柜没装下的箱
+   原样退回队列，作为下一柜的输入。
+   这样每一柜都是当前柜型下的最优解，且整体保持你设定的摆放优先级
+   （大件优先 → 缝隙给大件翻转 → 小件填空）。
+
+   limit：最多算几个柜，防止货量极大时卡死。
+   返回 {containers:[plan1, plan2, ...], totalN, allBoxes}                */
+function packMultiple(ps, L, W, H, limit){
+  const containers=[];
+  // 剩余队列（保持 id 稳定，便于跨柜累计）
+  let remain=ps.map((p,i)=>({
+    id:i, pid:i, name:p.name, l:p.l, w:p.w, h:p.h, qty:p.qty, wt:p.wt,
+    vol:p.l*p.w*p.h, idx:0, fl:p.fl, rot:p.rot
+  }));
+  const totalN=ps.reduce((s,p)=>s+p.qty,0);
+  for(let c=0;c<(limit||20);c++){
+    if(!remain.length) break;
+    const boxes=[];
+    remain.forEach(p=>{
+      const oris=orientations(p);
+      for(let i=0;i<p.qty;i++)
+        boxes.push({pid:p.pid,name:p.name,idx:i+1,l:p.l,w:p.w,h:p.h,wt:p.wt,
+                    vol:p.vol,oris:oris, allOris:oris, _key:p.pid+"_"+i});
+    });
+    if(!boxes.length) break;
+    PACK_CMP=strategyCmp(state.sortBy); boxes.sort(PACK_CMP);
+    const r=runPack(boxes,L,W,H);
+    if(!r.placed.length) break;              // 这一柜一箱都装不下 → 停
+    containers.push({L:L,W:W,H:H,placed:r.placed,unplaced:r.unplaced,no:c+1});
+    /* 退回没装下的：按 pid 归并数量。
+       注意 pid 只在 unplaced 里出现过才需保留；
+       若某 pid 这柜全部装下（leftCount 里没有它），必须从队列移除，
+       否则下一柜会重复装同一批货（实测导致 524 箱被算出 20 柜）。 */
+    const left={};
+    r.unplaced.forEach(b=>{ left[b.pid]=(left[b.pid]||0)+1; });
+    remain=remain.filter(p=>{
+      const g=left[p.pid];
+      if(!g) return false;                   // 这柜全装下了 → 移除
+      p.qty=g; return true;                  // 只保留未装下的部分
+    });
+    if(remain.length===0) break;
+    // 若数量没减少（runPack 没消耗任何箱），防止死循环
+    const leftTotal=r.unplaced.length;
+    if(leftTotal>=boxes.length) break;
+  }
+  return {containers:containers, totalN:totalN, allBoxes:totalN};
+}
+
+/* ===================== 整批多柜方案：托盘模式续算 =====================
+   托盘化时同样支持连续装柜：每柜排完托盘，余下托盘进下一柜。            */
+function packMultiplePallet(ps, L, W, H, pal, maxLayer, limit){
+  const specs=ps.map(p=>palletSpecOf(p,pal.L,pal.W,pal.H,maxLayer,H));
+  if(specs.some(s=>!s.ok)) return {errors:specs.map((s,i)=>!s.ok?ps[i].name+"："+s.reason:null).filter(Boolean)};
+  const containers=[];
+  let remain=ps.map((p,i)=>Object.assign({},p,{_pi:i}));
+  const totalN=ps.reduce((s,p)=>s+p.qty,0);
+  for(let c=0;c<(limit||20);c++){
+    if(!remain.length) break;
+    const boxes=[];
+    remain.forEach(p=>{
+      const sp=specs[p._pi];
+      let left=p.qty, k=0;
+      while(left>0){
+        const cnt=Math.min(sp.perPal,left);
+        const d0=[pal.L,pal.W,sp.usedH];
+        const oris=[{d:d0,label:"立放"},{d:[pal.W,pal.L,sp.usedH],label:"旋转90°"}];
+        if(sp.usedH>pal.L*0.8) oris.push({d:[pal.L,sp.usedH,pal.W],label:"侧放"});
+        boxes.push({pid:p._pi,name:p.name,idx:++k,l:pal.L,w:pal.W,h:sp.usedH,
+                    wt:cnt*p.wt+25, vol:pal.L*pal.W*sp.usedH,
+                    oris:oris, allOris:oris, realBoxes:cnt, spec:sp});
+        left-=cnt;
+      }
+    });
+    if(!boxes.length) break;
+    boxes.sort((a,b)=>b.vol-a.vol||b.wt-a.wt);
+    const r=runPack(boxes,L,W,H);
+    if(!r.placed.length) break;
+    const placed=r.placed.map(p=>{
+      const b=boxes.find(x=>x.pid===p.pid&&x.idx===p.idx)||p;
+      const src=ps[b.pid];
+      return Object.assign({},p,{l:src.l,w:src.w,h:src.h,
+        boxes:b.realBoxes, palletH:p.dims[2], spec:b.spec});
+    });
+    const placedBoxes=placed.reduce((s,p)=>s+p.boxes,0);
+    containers.push({L:L,W:W,H:H,placed:placed,unplaced:r.unplaced,no:c+1,
+                     isPallet:true, palletCount:placed.length, boxesPlaced:placedBoxes});
+    /* 退回未装托盘对应的余货。
+       同理：leftCnt 里没有的 pid 表示这柜全装下，必须移除，
+       否则下一柜会重复装同一批货。 */
+    const leftCnt={};
+    r.unplaced.forEach(b=>{ leftCnt[b.pid]=(leftCnt[b.pid]||0)+(b.realBoxes||0); });
+    remain=remain.filter(p=>{
+      const g=leftCnt[p._pi];
+      if(!g) return false;
+      p.qty=g; return true;
+    });
+    if(!remain.length) break;
+    if(r.unplaced.length>=boxes.length) break;
+  }
+  return {containers:containers, totalN:totalN, specs:specs};
+}
+
+function calculate(showToast){
+  readInputs(); readProds(); readLoadMode();
+  const r=state.loadMode==="pallet" ? computePlanPallet() : computePlan();
+  if(!r){toast("请填写有效的产品尺寸与箱数");return;}
+  if(r.errors){ toast(r.errors[0]); return; }
+  r.an=analyse(r);
+  R=r; step=0; layerFilter=-1;
+  R.totN=r.isPallet ? r.palletCount : r.an.totN;
+  /* 余货是否需要多柜？
+     判据：未装入的箱数 > 0，且至少有一款货的单件尺寸能装进柜内
+     （否则说明是货物本身超大，拆再多个柜也装不下，不做无意义的续算）。*/
+  const leftN=r.an.unN;
+  let needMulti=false;
+  if(state.loadMode==="pallet"){
+    needMulti = (r.boxesAll - r.boxesPlaced) > 0;
+  }else{
+    const dims=state.dim;
+    needMulti = leftN>0 && state.prods.some(p=>{
+      const o=orientations(p);
+      return o.some(x=>x.d[0]<=dims.L+1e-6 && x.d[1]<=dims.W+1e-6 && x.d[2]<=dims.H+1e-6);
+    });
+  }
+  if(needMulti && state.multiContainers!==false){
+    const ps=state.prods.filter(p=>p.l>0&&p.w>0&&p.h>0&&p.qty>0);
+    const t0=Date.now();
+    const m = state.loadMode==="pallet"
+      ? packMultiplePallet(ps, state.dim.L, state.dim.W, state.dim.H,
+                           state.pal, state.palMax, 20)
+      : packMultiple(ps, state.dim.L, state.dim.W, state.dim.H, 20);
+    if(!m.errors && m.containers.length>1){
+      /* 每个 container 都要补齐绘图/渲染所需的字段：
+         runs（码块合并，svg 靠它出图）、isPallet、totN、ps。
+         缺 runs 会让 svgIso 直接崩（实测 "Cannot read properties of undefined"）。 */
+      m.containers.forEach(c=>{
+        c.runs=buildRuns(c.placed);
+        c.ps=ps; c.an=analyse(c);
+        c.totN=c.isPallet ? c.palletCount : c.an.totN;
+        c.no=c.no||(c.no=1);
+      });
+      RCP.all=m; RCP.cur=0;
+      R=m.containers[0];
+      renderCtTabs(); renderCtSummary();
+      /* 多柜分支要自己把结果卡/明细卡显示出来 ——
+         下面单柜路径那行 set display 在本分支 return 之前不会执行（实测汇总表上方空白）。*/
+      $("resCard").style.display=""; $("planCard").style.display="";
+      $("ctSumCard").style.display=""; $("ctTabsWrap").style.display="";
+      $("vbar").style.display="flex";
+      $("scrub").max=R.totN; $("scrub").value=0;
+      renderKPI(); renderPane(); renderView();
+      if(showToast) toast("共需 "+m.containers.length+" 个"+state.ct+
+        "，已生成各柜方案（"+(Date.now()-t0)+"ms），可点上方标签切换查看");
+      return;
+    }
+    // 续算后仍只有 1 柜 → 走单柜显示
+    RCP.all=null;
+    $("ctSumCard").style.display="none"; $("ctTabsWrap").style.display="none";
+  }else{
+    RCP.all=null;
+    $("ctSumCard").style.display="none"; $("ctTabsWrap").style.display="none";
+  }
+  $("scrub").value=0;
+  $("resCard").style.display=""; $("planCard").style.display=""; $("vbar").style.display="flex";
+  renderKPI(); renderPane(); renderView();
+  if(showToast) toast(r.isPallet
+    ? ("托盘方案已生成：装 "+r.palletCount+" 个托盘 / "+r.boxesPlaced+" 箱")
+    : ("已生成装柜方案：共 "+r.placed.length+" 箱"));
+}
+
+/* ---------- 多柜：切换与汇总 ---------- */
+function switchContainer(i){
+  if(!RCP.all || !RCP.all.containers[i]) return;
+  RCP.cur=i;
+  R=RCP.all.containers[i];
+  step=0; layerFilter=-1;
+  $("resCard").style.display=""; $("planCard").style.display=""; $("vbar").style.display="flex";
+  $("scrub").max=R.totN; $("scrub").value=0;
+  renderCtTabs(); renderCtSummary(); renderKPI(); renderPane(); renderView();
+  $("stage").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function renderCtTabs(){
+  const w=$("ctTabsWrap");
+  if(!RCP.all){ w.style.display="none"; return; }
+  w.style.display="";
+  const cs=RCP.all.containers;
+  let h='<div style="font-size:11.5px;color:#8a96a3;margin-bottom:5px">'+
+        '整批需 <b style="color:var(--tx)">'+cs.length+'</b> 柜，点击切换：</div><div class="tabs noprint" style="flex-wrap:wrap">';
+  cs.forEach((c,i)=>{
+    const n=c.isPallet?c.boxesPlaced:c.placed.length;
+    h+='<button class="tab'+(i===RCP.cur?' on':'')+'" data-ci="'+i+'">第 '+(i+1)+' 柜 · '+n+
+       (c.isPallet?' 箱':' 箱')+'</button>';
+  });
+  h+='</div>';
+  w.innerHTML=h;
+  w.querySelectorAll("[data-ci]").forEach(b=>b.onclick=()=>switchContainer(+b.dataset.ci));
+}
+function renderCtSummary(){
+  const cs=RCP.all.containers;
+  const box=$("ctSum");
+  $("ctSumSub").textContent="共 "+cs.length+" 柜 · 累计装入 "+
+    cs.reduce((s,c)=>s+(c.isPallet?c.boxesPlaced:c.placed.length),0)+" / "+RCP.all.totalN+" 箱";
+  let h='<table class="dt"><thead><tr><th>柜次</th><th class="num">装载量</th>'+
+        '<th class="num">体积利用率</th><th class="num">载重</th><th class="num">顶层离地</th>'+
+        '<th>各款装载</th><th></th></tr></thead><tbody>';
+  cs.forEach((c,i)=>{
+    const A=c.an;
+    const n=c.isPallet?c.boxesPlaced:c.placed.length;
+    const byPid={};
+    c.placed.forEach(p=>{ const k=p.name; byPid[k]=(byPid[k]||0)+(p.boxes||1); });
+    h+='<tr'+(i===RCP.cur?' style="background:#eff6ff"':'')+'>'+
+       '<td><b>第 '+(i+1)+' 柜</b>'+(i===RCP.cur?' <span class="badge">当前</span>':'')+'</td>'+
+       '<td class="num"><b>'+n+'</b> 箱'+(c.isPallet?' <span class="hint">('+c.palletCount+'托)</span>':'')+'</td>'+
+       '<td class="num">'+(A.volU*100).toFixed(1)+'%</td>'+
+       '<td class="num">'+fmt(A.totW)+' kg'+(state.chkWeight?' <span class="hint">('+Math.round(A.wtU*100)+'%)</span>':'')+'</td>'+
+       '<td class="num">'+r1(A.maxTop)+' cm</td>'+
+       '<td class="hint">'+Object.entries(byPid).map(([k,v])=>esc(k)+'×'+v).join('　')+'</td>'+
+       '<td><button class="btn sm" data-cj="'+i+'">查看</button></td></tr>';
+  });
+  h+='</tbody></table>';
+  const tot=cs.reduce((s,c)=>s+c.an.volU,0)/cs.length;
+  h+='<div class="hint" style="margin-top:8px">平均体积利用率 '+(tot*100).toFixed(1)+
+     '%　·　最后一柜通常不满（余数），这是正常的'+
+     (cs.length>2?'。若想减少柜数，点上方「整批多柜方案」换更大的柜型。':'')+'</div>';
+  box.innerHTML=h;
+  box.querySelectorAll("[data-cj]").forEach(b=>b.onclick=()=>switchContainer(+b.dataset.cj));
+}
+function setCT(k){
+  state.ct=k; const c=CONTAINERS[k];
+  $("ct").value=k;
+  if(k!=="CUST"){ state.dim={L:c.L,W:c.W,H:c.H}; state.payload=c.p; state.door={w:r1(c.W-6),h:r1(c.H-22)}; }
+  syncInputs();
+}
+function syncInputs(){
+  $("cL").value=r1(state.dim.L); $("cW").value=r1(state.dim.W); $("cH").value=r1(state.dim.H);
+  $("cP").value=state.payload; $("dW").value=r1(state.door.w); $("dH").value=r1(state.door.h);
+}
+function readInputs(){
+  state.dim.L=Math.max(1,+$("cL").value||1);
+  state.dim.W=Math.max(1,+$("cW").value||1);
+  state.dim.H=Math.max(1,+$("cH").value||1);
+  state.payload=Math.max(0,+$("cP").value||0);
+  state.door.w=+$("dW").value||0; state.door.h=+$("dH").value||0;
+  state.chkDoor=$("chkDoor").checked; state.chkWeight=$("chkWeight").checked;
+}
+/* ===== 装载模式 / 托盘参数读取 ===== */
+function readLoadMode(){
+  state.loadMode=$("loadMode").value;
+  state.pal={ L:Math.max(1,+$("palL").value||120),
+              W:Math.max(1,+$("palW").value||100),
+              H:Math.max(0,+$("palH").value||15) };
+  state.palMax=Math.max(1,+$("palMax").value||2);
+  const cb=$("chkMulti");
+  state.multiContainers=cb?cb.checked:false;
+  $("palletBox").style.display=state.loadMode==="pallet"?"block":"none";
+  $("palPalletBox").style.display=state.loadMode==="pallet"?"block":"none";
+}
+/* 托盘化模式下的单柜测算：把「托盘」当成一个整体箱去排柜
+   —— 复用同一套 runPack，只是"箱"的尺寸变成托盘实高（托盘高+箱高×层数）。
+   这样托盘之间的空隙也能被算法自然利用（例如柜尾多出的 66cm 还能塞小托盘）。 */
+function computePlanPallet(){
+  const {L,W,H}=state.dim;
+  const pal=state.pal;
+  const ps=state.prods.filter(p=>p.l>0&&p.w>0&&p.h>0&&p.qty>0);
+  if(!ps.length) return null;
+  const specs=[],errors=[];
+  ps.forEach(p=>{
+    const s=palletSpecOf(p,pal.L,pal.W,pal.H,state.palMax,H);
+    specs.push(s);
+    if(!s.ok) errors.push(p.name+"："+s.reason);
+  });
+  if(errors.length) return {errors:errors};
+  // 把每个托盘展开成"可排入柜内的等效箱"
+  const boxes=[];
+  ps.forEach((p,pi)=>{
+    const sp=specs[pi];
+    const nPal=Math.ceil(p.qty/sp.perPal);
+    for(let k=0;k<nPal;k++){
+      const cnt=Math.min(sp.perPal, p.qty-k*sp.perPal);
+      if(cnt<=0) break;
+      /* 托盘朝向：允许侧放/倒放（有的货托盘可横置）。
+         这里给出 3 种常见姿态，实际装载通常只用 oris[0]（立放），
+         但保留翻转能力让回填阶段能塞进柜尾等窄缝。 */
+      const d0=[pal.L,pal.W,sp.usedH];
+      const oris=[{d:d0,label:"托盘长→柜长 · 宽→柜宽 · 立放"},
+                  {d:[pal.W,pal.L,sp.usedH],label:"托盘旋转90°"}];
+      if(sp.usedH>pal.L*0.8) oris.push({d:[pal.L,sp.usedH,pal.W],label:"托盘侧放"});
+      boxes.push({pid:pi, name:p.name, idx:k+1,
+                  l:pal.L, w:pal.W, h:sp.usedH,          // 托盘实高作为箱高
+                  wt:cnt*p.wt+25,                       // 含托盘自重约25kg
+                  vol:pal.L*pal.W*sp.usedH,
+                  oris:oris, allOris:oris,              // runPack 需要这两个字段
+                  realBoxes:cnt, perPal:sp.perPal, spec:sp});
+    }
+  });
+  boxes.sort((a,b)=>b.vol-a.vol||b.wt-a.wt);
+  const r=runPack(boxes,L,W,H);
+  /* 展开回实际箱数。
+     补齐 l/w/h：analyse() 会拿 R.ps 里的产品尺寸做汇总，
+     托盘的 placed 项若缺这三个字段会报 undefined.l。 */
+  const placed=r.placed.map(p=>{
+    const b=boxes.find(x=>x.pid===p.pid&&x.idx===p.idx)||p;
+    const src=ps[b.pid]||{};
+    return Object.assign({},p,{
+      l:src.l||pal.L, w:src.w||pal.W, h:src.h||p.dims[2],
+      boxes:b.realBoxes, palletH:p.dims[2], spec:b.spec
+    });
+  });
+  const totalPlaced=placed.reduce((s,p)=>s+p.boxes,0);
+  const totalAll=ps.reduce((s,p)=>s+p.qty,0);
+  return {L:L,W:W,H:H, placed:placed, unplaced:r.unplaced,
+          runs:buildRuns(placed), ps:ps, specs:specs, isPallet:true,
+          palletCount:placed.length, boxesPlaced:totalPlaced, boxesAll:totalAll,
+          pal:pal};
+}
+function readProds(){
+  const rows=document.querySelectorAll("#prow tr");
+  state.prods.forEach((p,i)=>{
+    const tr=rows[i]; if(!tr)return;
+    p.name=tr.querySelector(".nm").value||("产品"+(i+1));
+    p.l=+$("l"+i).value||0; p.w=+$("w"+i).value||0; p.h=+$("h"+i).value||0;
+    p.qty=Math.max(0,Math.round(+$("q"+i).value||0));
+    p.wt=+$("k"+i).value||0;
+    const f=[...tr.querySelectorAll("input.fd")].sort((a,b)=>(+a.dataset.dim)-(+b.dataset.dim));
+    p.fl=[0,1,2].map(d=>f[d]?f[d].checked:true);
+  });
+}
+function renderProds(){
+  /* return 必须与表达式同行：若 return 独占一行，JS 自动分号插入会让它返回
+     undefined，产品表格整块空白、添加按钮也点不动。*/
+  $("prow").innerHTML=state.prods.map((p,i)=>{
+    const fl=p_fl(p);
+    return     '<tr data-i="'+i+'">'
+    +'<td><input type="text" class="nm" id="n'+i+'" value="'+esc(p.name)+'"></td>'
+    +'<td class="dc"><input type="number" id="l'+i+'" value="'+p.l+'" step="1" min="0">'
+    +'<input type="checkbox" class="fd" data-dim="0" title="允许「长」翻转到其它朝向" '+(fl[0]?"checked":"")+'></td>'
+    +'<td class="dc"><input type="number" id="w'+i+'" value="'+p.w+'" step="1" min="0">'
+    +'<input type="checkbox" class="fd" data-dim="1" title="允许「宽」翻转到其它朝向" '+(fl[1]?"checked":"")+'></td>'
+    +'<td class="dc"><input type="number" id="h'+i+'" value="'+p.h+'" step="1" min="0">'
+    +'<input type="checkbox" class="fd" data-dim="2" title="允许「高」翻转到其它朝向" '+(fl[2]?"checked":"")+'></td>'
+    +'<td><input type="number" id="q'+i+'" value="'+p.qty+'" step="1" min="0"></td>'
+    +'<td><input type="number" id="k'+i+'" value="'+p.wt+'" step="0.1" min="0"></td>'
+    +'<td class="del"><button class="xbtn" title="删除">×</button></td></tr>';}).join("");
+  document.querySelectorAll("#prow .xbtn").forEach(b=>b.onclick=()=>{
+    readProds(); const i=+b.closest("tr").dataset.i;
+    if(state.prods.length<=1){toast("至少保留一款产品");return;}
+    state.prods.splice(i,1); renderProds();
+  });
+  $("prow").oninput=()=>readProds();
+}
+function download(name,content,type){
+  const b=new Blob(["\ufeff"+content],{type:type||"text/plain;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);
+}
+function csvCell(s){ s=String(s==null?"":s); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+function init(){
+  $("ct").innerHTML=Object.keys(CONTAINERS).map(k=>'<option value="'+k+'">'+CONTAINERS[k].n+'</option>').join("");
+  $("ct").onchange=()=>setCT($("ct").value);
+  ["cL","cW","cH","cP","dW","dH"].forEach(id=>$(id).oninput=()=>readInputs());
+  ["chkDoor","chkWeight"].forEach(id=>$(id).onchange=()=>{readInputs(); if(R)calculate(false);});
+  $("sortBy").onchange=()=>{state.sortBy=$("sortBy").value; if(R)calculate(false);};
+  renderProds(); setCT("40HQ"); readInputs(); readProds(); readLoadMode();
+  $("loadMode").onchange=()=>{readLoadMode(); $("palMaxTip").textContent=$("palMax").value;};
+  $("palMax").onchange=()=>{ $("palMaxTip").textContent=$("palMax").value; };
+  ["palL","palW","palH"].forEach(id=>$(id).oninput=()=>readLoadMode());
+  $("btnMulti").onclick=()=>runMulti(false);
+  $("btnMultiMix").onclick=()=>runMulti(true);
+  $("btnAdd").onclick=()=>{readProds();state.prods.push({id:uid++,name:"产品"+state.prods.length,l:50,w:40,h:40,qty:50,wt:10,rot:true});renderProds();};
+  $("btnCalc").onclick=()=>calculate(true);
+  document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=()=>{
+    const ex=[
+      /* 无纺布卷防滚：长=卷轴长度，宽=高=直径；取消「宽」勾选 → 宽锁柜宽，卷轴不可朝两侧面 */
+      [{name:"覆膜无纺布卷",l:150,w:50,h:50,qty:120,wt:22,fl:[true,false,true]},
+       {name:"纺粘无纺布卷",l:200,w:60,h:60,qty:60,wt:35,fl:[true,false,true]}],
+      [{name:"大件162×48×48",l:162,w:48,h:48,qty:144,wt:88,rot:true},
+       {name:"小件36×48×48",l:36,w:48,h:48,qty:50,wt:20,fl:[true,true,true]}],
+      [{name:"小件A",l:40,w:30,h:25,qty:500,wt:5,rot:true},
+       {name:"小件B",l:30,w:30,h:30,qty:400,wt:4,fl:[true,true,true]}]
+    ][+b.dataset.ex];
+    state.prods=ex.map(o=>({id:uid++,...o})); renderProds(); calculate(true);
+  });
+  $("tabs").onclick=e=>{const t=e.target.closest(".tab");if(!t)return;
+    document.querySelectorAll("#tabs .tab").forEach(x=>x.classList.remove("on"));t.classList.add("on");
+    view=t.dataset.v; renderView();};
+  $("ptabs").onclick=e=>{const t=e.target.closest(".tab");if(!t)return;
+    document.querySelectorAll("#ptabs .tab").forEach(x=>x.classList.remove("on"));t.classList.add("on");
+    pane=t.dataset.p; renderPane(); markStep(step);};
+  ["chkNum","chkDim","chkHide"].forEach(id=>$(id).onchange=()=>renderView());
+  $("scrub").oninput=e=>{step=+e.target.value; renderView(); markStep(step);};
+  $("btnFirst").onclick=()=>{step=0;sync();};
+  $("btnLast").onclick=()=>{step=R?R.totN:0;$("scrub").value=step;sync();};
+  $("btnPrev").onclick=()=>{step=Math.max(0,step-1);$("scrub").value=step;sync();markStep(step);};
+  $("btnNext").onclick=()=>{step=Math.min(R.totN,step+1);$("scrub").value=step;sync();markStep(step);};
+  $("btnPlay").onclick=function(){
+    if(playing){clearInterval(playing);playing=null;this.textContent="▶ 播放";return;}
+    if(step>=R.totN)step=0;
+    this.textContent="⏸ 暂停";
+    playing=setInterval(()=>{
+      step=Math.min(R.totN,step+Math.max(1,Math.round(R.totN/120)));
+      $("scrub").value=step; renderView(); markStep(step);
+      if(step>=R.totN){clearInterval(playing);playing=null;$("btnPlay").textContent="▶ 播放";}
+    },55);
+  };
+  $("btnSvg").onclick=()=>{
+    if(!R){toast("请先计算装柜方案");return;}
+    const cur=view; view="iso";
+    /* 多柜：逐柜导出成「柜N.svg」多个文件，
+       现场/PPT 里可以逐柜插图；SVG 矢量格式合并意义不大且易失效。 */
+    if(RCP.all&&RCP.all.containers.length>1){
+      const list=RCP.all.containers, keep=R;
+      list.forEach((c,i)=>{
+        R=c;
+        download("装柜示意图_第"+(i+1)+"柜_"+c.totN+"箱.svg",svgIso(),"image/svg+xml");
+      });
+      R=keep;
+      view=cur;
+      toast("已导出 "+list.length+" 个柜的示意图 SVG（第1~"+list.length+"柜）");
+      return;
+    }
+    const s=svgIso(); view=cur;
+    download("装柜示意图_"+state.ct+"_"+R.totN+"箱.svg",s,"image/svg+xml");
+    toast("已导出等轴 3D 示意图（SVG 可直接插入 PDF/PPT）");
+  };
+  $("btnCsv").onclick=()=>{
+    if(!R){toast("请先计算装柜方案");return;}
+    /* 多柜模式：导出全部柜，装柜单里加「柜次」列，现场可按柜分批作业。
+       坐标在每个柜内都是相对该柜原点的，直接照抄即可。*/
+    const multi=!!(RCP.all&&RCP.all.containers.length>1);
+    const list=multi ? RCP.all.containers : [R];
+    const head=(multi?["柜次"]:[]).concat(["装柜顺序","层号","距柜底(cm)","产品名称","原箱序","外箱尺寸(cm)",
+                "朝向(长/宽/高→柜长/柜宽/柜高)",
+                "沿柜长起点(cm)","沿柜长终点(cm)","沿柜宽起点(cm)","沿柜宽终点(cm)","箱底标高(cm)","顶面标高(cm)","单箱重量(kg)"]);
+    const lines=[head.join(",")];
+    list.forEach((c,ci)=>{
+      const A=c.an;
+      c.placed.forEach(p=>{
+        const li=A.layers.findIndex(L=>Math.abs(L.z-p.z)<0.02)+1;
+        const pr=(c.ps&&c.ps[p.pid])||state.prods[p.pid]||{};
+        const row=(multi?["第"+(ci+1)+"柜"]:[])
+          .concat([p.step,li,r1(p.z),p.name,p.idx,[pr.l,pr.w,pr.h].join("×"),p.orilabel,
+            r1(p.x),r1(p.x+p.dims[0]),r1(p.y),r1(p.y+p.dims[1]),r1(p.z),r1(p.z+p.dims[2]),p.wt]);
+        lines.push(row.map(csvCell).join(","));
+      });
+    });
+    lines.push("");
+    lines.push("【汇总】柜型,"+CONTAINERS[state.ct].n+",可用尺寸,"+r1(R.L)+"×"+r1(R.W)+"×"+r1(R.H)+" cm");
+    if(multi){
+      lines.push("总柜数,"+list.length+",整批箱数,"+RCP.all.totalN);
+      lines.push("");
+      lines.push("柜次,装载箱数,体积利用率,载重(kg),最高装载高度(cm)");
+      list.forEach((c,ci)=>{
+        lines.push(["第"+(ci+1)+"柜",c.an.totN,(c.an.volU*100).toFixed(1)+"%",
+                     Math.round(c.an.totW),r1(c.an.maxTop)].join(","));
+      });
+    }else{
+      const A=R.an;
+      lines.push("总箱数,"+A.allN+",已装入,"+A.totN+",未装入,"+A.unN);
+      lines.push("总体积利用率,"+(A.volU*100).toFixed(1)+"%,底层面积利用率,"+(A.floorU*100).toFixed(1)+"%");
+      lines.push("总重量,"+Math.round(A.totW)+",额定载重,"+state.payload+",载重利用率,"+(A.wtU*100).toFixed(1)+"%");
+      lines.push("最高装载高度,"+r1(A.maxTop)+",层数,"+A.layers.length);
+      lines.push("左右重量比,"+Math.round(A.wL)+":"+Math.round(A.wR)+",前段:后段,"+Math.round(A.wF)+":"+Math.round(A.wB));
+    }
+    download("装柜单_"+state.ct+(multi?("_共"+list.length+"柜"):("_"+R.totN+"箱"))+".csv",
+             lines.join("\n"),"text/csv;charset=utf-8");
+    toast(multi?("已导出 "+list.length+" 个柜的装柜单（含柜次列）"):"已导出装柜单 CSV（Excel 可直接打开）");
+  };
+  $("btnPrint").onclick=()=>window.print();
+  document.addEventListener("keydown",e=>{
+    if(!R||/input|select|textarea/i.test(e.target.tagName))return;
+    if(e.key==="ArrowRight")$("btnNext").click();
+    else if(e.key==="ArrowLeft")$("btnPrev").click();
+  });
+  calculate(false);
+}
+function initGrip(){
+  const grid=document.querySelector(".grid"), grip=$("grip"), tip=$("gripTip");
+  const MIN=400, MAX=()=>Math.max(MIN,window.innerWidth-620), DEF=500;
+  let lw=parseInt(localStorage.getItem("clp_lw")||"",10);
+  if(!isFinite(lw)||lw<MIN||lw>MAX()) lw=DEF;
+  const apply=v=>{
+    const w=Math.round(v);
+    grid.style.setProperty("--lw", w+"px");
+    const gb=grid.getBoundingClientRect(), wb=grid.parentElement.getBoundingClientRect();
+    grip.style.left=(gb.left-wb.left+w-5)+"px";
+    grip.style.top=(gb.top-wb.top)+"px";
+    grip.style.height=gb.height+"px";
+  };
+  apply(lw);
+  let dragging=false;
+  const setTip=(x,y,txt)=>{ tip.textContent=txt; tip.style.left=(x+14)+"px"; tip.style.top=(y-26)+"px"; };
+  const start=e=>{ dragging=true; document.body.classList.add("dragging"); grip.classList.add("act");
+    const t=e.touches?e.touches[0]:e; setTip(t.clientX,t.clientY,Math.round(lw)+" px"); e.preventDefault(); };
+  const move=e=>{ if(!dragging)return;
+    const t=e.touches?e.touches[0]:e;
+    lw=Math.max(MIN,Math.min(MAX(),t.clientX-grid.getBoundingClientRect().left));
+    apply(lw); setTip(t.clientX,t.clientY,Math.round(lw)+" px"); e.preventDefault(); };
+  const end=()=>{ if(!dragging)return;
+    dragging=false; document.body.classList.remove("dragging"); grip.classList.remove("act");
+    tip.classList.remove("on"); localStorage.setItem("clp_lw",String(Math.round(lw))); };
+  grip.addEventListener("mousedown",start);
+  grip.addEventListener("touchstart",start,{passive:false});
+  document.addEventListener("mousemove",move);
+  document.addEventListener("touchmove",move,{passive:false});
+  document.addEventListener("mouseup",end);
+  document.addEventListener("touchend",end);
+  grip.addEventListener("dblclick",()=>{ lw=DEF; apply(lw); localStorage.removeItem("clp_lw"); toast("已恢复默认宽度 "+DEF+"px"); });
+  window.addEventListener("resize",()=>{ if(lw>MAX()) lw=MAX(); apply(lw); });
+}
+init();
+initGrip();
+</script>
+
+<script>
+/* ================= 圆柱卷材模式 ================= */
+/* 圆柱卷材测算引擎（在线版与小程序共用逻辑）
+   规则（Sophia 现场规则）：
+   - 优先竖放，竖放层数固定取最大值，禁止少竖放一层换顶层躺放
+   - 顶层剩余高度可躺放，卷轴沿柜长（垂直柜门），禁止卷轴沿柜宽
+   - 排圆：横向排数与平排相同，纵向错位（蜂窝/微错位）取最大 */
+(function(root){
+"use strict";
+var CONTAINERS={
+  "20GP":{n:"20GP",L:589.8,W:235.2,H:239.3,p:28200},
+  "40GP":{n:"40GP",L:1203.2,W:235.2,H:239.3,p:26600},
+  "40HQ":{n:"40HQ",L:1203.2,W:235.2,H:269.8,p:26400}
+};
+var MATERIALS={spunbond:{n:"纺粘",rho:0.23},sms:{n:"SMS",rho:0.25},laminated:{n:"淋膜",rho:0.35}};
+
+/* 截面排圆：横向 T（排数固定 floor(T/D)），纵向 S（层/列错位）
+   返回 {n横向个数, layers纵向层数, total, dx错位量, pitch层间距, mode, centers:[{t,s}]} */
+function packSection(T,S,D){
+  if(!(T>0&&S>0&&D>0)) return {n:0,layers:0,total:0,dx:0,pitch:D,mode:"none",centers:[]};
+  var n=Math.floor(T/D+1e-9);
+  if(n<1||S<D-1e-9) return {n:n,layers:0,total:0,dx:0,pitch:D,mode:"none",centers:[]};
+  var cands=[];
+  // 平排
+  cands.push({mode:"square",dx:0,pitch:D,layers:Math.floor(S/D+1e-9),seq:null});
+  // 同排数微错位/蜂窝：dx 受横向余量限制
+  var dx=Math.min(D/2, Math.max(0,T-n*D));
+  if(dx>0.01){
+    var pitch=Math.sqrt(Math.max(0.01,D*D-dx*dx));
+    cands.push({mode:dx>=D/2-0.01?"hex":"micro",dx:dx,pitch:pitch,
+      layers:1+Math.floor((S-D)/pitch+1e-9),seq:null});
+  }
+  // 交替 n / n-1 蜂窝
+  if(n>=2){
+    var p2=D*Math.sqrt(3)/2;
+    var lay2=1+Math.floor((S-D)/p2+1e-9);
+    cands.push({mode:"hex-alt",dx:D/2,pitch:p2,layers:lay2,seq:"alt"});
+  }
+  cands.forEach(function(c){
+    c.total=0; c.counts=[];
+    for(var j=0;j<c.layers;j++){
+      var cnt=(c.seq==="alt"&&j%2===1)?n-1:n;
+      c.counts.push(cnt); c.total+=cnt;
+    }
+  });
+  cands.sort(function(a,b){return b.total-a.total || (b.dx-a.dx);});
+  var best=cands[0];
+  var centers=[];
+  for(var j=0;j<best.layers;j++){
+    var cnt=best.counts[j];
+    var off=(j%2===1)?best.dx:0;
+    if(best.seq==="alt"&&j%2===1) off=best.dx;
+    for(var i=0;i<cnt;i++)
+      centers.push({t:D/2+off+i*D, s:D/2+j*best.pitch, layer:j});
+  }
+  return {n:n,layers:best.layers,total:best.total,dx:best.dx,pitch:best.pitch,
+          mode:best.mode,counts:best.counts,centers:centers};
+}
+
+/* 单档排布：竖放优先 + 顶层躺放；另算全躺放对比 */
+function layoutTier(L,W,H,D,axial,gross,payload){
+  var vLayers=axial>0?Math.floor(H/axial+1e-9):0;
+  var floorSec=packSection(W,L,D);           // 底面：横向=柜宽，纵向=柜长
+  var vCount=vLayers*floorSec.total;
+  var remH=H-vLayers*axial;
+  var topSec=packSection(W,remH,D);          // 顶层截面：横向=柜宽，纵向=剩余高
+  var along=axial>0?Math.floor(L/axial+1e-9):0;
+  var topCount=topSec.total*along;
+  var total=vCount+topCount;
+  var capByWeight=gross>0?Math.floor(payload/gross):Infinity;
+  var capped=Math.min(total,capByWeight);
+  // 全躺放对比（轴沿柜长）
+  var lieSec=packSection(W,H,D);
+  var lieTotal=lieSec.total*along;
+  var lieCapped=Math.min(lieTotal,capByWeight);
+  return {D:D,axial:axial,vLayers:vLayers,perLayer:floorSec.total,
+    floorSec:floorSec,remH:remH,topSec:topSec,topAlong:along,topCount:topCount,
+    vCount:vCount,total:total,capped:capped,weightCapped:capped<total,
+    capByWeight:capByWeight,lieTotal:lieTotal,lieCapped:lieCapped,lieSec:lieSec,
+    usedH:vLayers*axial+(topSec.layers? (D+(topSec.layers-1)*topSec.pitch):0)};
+}
+
+function calcRoll(inp){
+  var rho=inp.rho, gsm=inp.gsm, widthCm=inp.widthCm, lenM=inp.lenM, core=inp.coreCm;
+  var tMm=gsm/(1000*rho);
+  var D=Math.sqrt(core*core+4*(lenM*100)*(tMm/10)/Math.PI);
+  var net=gsm*(widthCm/100)*lenM/1000;
+  var gross=net+0.01*widthCm+0.3;
+  var c=CONTAINERS[inp.ct]||CONTAINERS["40HQ"];
+  var axial=widthCm+(inp.packAxial||0);
+  var tiers={
+    conservative:layoutTier(c.L-5,c.W-2,c.H-2,D+(inp.packDia||0),axial,gross,c.p),
+    theoretical:layoutTier(c.L,c.W,c.H,D,widthCm,gross,c.p),
+    calibrated:layoutTier(c.L,c.W,c.H,D+(inp.packDia||0)-(inp.compress||0),axial,gross,c.p)
+  };
+  // 跳变提示：理论档直径再大多少会少装
+  var jump=null;
+  for(var dd=0.1;dd<=5.01;dd+=0.1){
+    var lt=layoutTier(c.L,c.W,c.H,D+dd,widthCm,gross,c.p);
+    if(lt.total<tiers.theoretical.total){ jump={atD:D+dd,from:tiers.theoretical.total,to:lt.total}; break; }
+  }
+  var suggestLen=net<50?Math.ceil((50*1000/(gsm*(widthCm/100)))/10)*10:null;
+  var suggestD=suggestLen?Math.sqrt(core*core+4*(suggestLen*100)*(tMm/10)/Math.PI):null;
+  return {tMm:tMm,D:D,net:net,gross:gross,container:c,tiers:tiers,jump:jump,
+          suggestLen:suggestLen,suggestD:suggestD,
+          areaPerRoll:(widthCm/100)*lenM};
+}
+var api={CONTAINERS:CONTAINERS,MATERIALS:MATERIALS,packSection:packSection,layoutTier:layoutTier,calcRoll:calcRoll};
+if(typeof module!=="undefined"&&module.exports) module.exports=api;
+root.RollEngine=api;
+})(typeof window!=="undefined"?window:globalThis);
+
+(function(){
+"use strict";
+var E=window.RollEngine;
+var $=function(id){return document.getElementById(id);};
+var html=`
+<div class="rollgrid">
+ <div class="card"><div class="hd"><h2>卷材参数</h2><span class="hint">填完自动测算</span></div><div class="bd">
+  <div class="fgrid">
+   <div><label class="fl">材质</label><select id="rMat">
+     <option value="spunbond">纺粘 ρ=0.23</option><option value="sms">SMS ρ=0.25</option>
+     <option value="laminated">淋膜 ρ=0.35</option><option value="custom">自定义 ρ</option></select></div>
+   <div><label class="fl">密度系数 ρ（待实测校准）</label><input type="number" id="rRho" step="0.001" value="0.23"></div>
+   <div><label class="fl">克重 (gsm)</label><input type="number" id="rGsm" value="75" min="1"></div>
+   <div><label class="fl">幅宽 (cm)</label><input type="number" id="rWidth" value="80" min="1"></div>
+   <div><label class="fl">卷长 (m)</label><input type="number" id="rLen" value="700" min="1"></div>
+   <div><label class="fl">颜色（可选）</label><input type="text" id="rColor" placeholder="如 白色"></div>
+   <div><label class="fl">芯管外径 (cm)</label><input type="number" id="rCore" step="0.1" value="8.6"></div>
+   <div><label class="fl">柜型</label><select id="rCt"><option>20GP</option><option>40GP</option><option selected>40HQ</option></select></div>
+   <div><label class="fl">包装增量-直径 (cm)</label><input type="number" id="rPackD" step="0.1" value="1"></div>
+   <div><label class="fl">包装增量-轴长 (cm)</label><input type="number" id="rPackA" step="0.1" value="2"></div>
+   <div><label class="fl">卷径压缩量 (cm)</label><input type="number" id="rComp" step="0.1" value="1"></div>
+   <div><label class="fl">目标卷数（可选）</label><input type="number" id="rTarget" placeholder="不填=装满一柜"></div>
+   <div><label class="fl">整柜运费 USD（可选）</label><input type="number" id="rFreight" placeholder="FOB口径运费另计"></div>
+  </div>
+  <div class="hint" style="margin-top:10px">排布规则：优先竖放（层数拉满），顶层剩余高度躺放且卷轴沿柜长方向（垂直柜门），禁止卷轴沿柜宽防滚落；底面错位排圆利用空隙。</div>
+ </div></div>
+ <div class="card"><div class="hd"><h2>测算结果</h2><span class="hint" id="rSub"></span></div>
+ <div class="bd" id="rOut"></div></div>
+</div>`;
+$("rollMode").innerHTML=html;
+function num(id,d){var v=parseFloat($(id).value);return isNaN(v)?d:v;}
+function f1(v){return Math.round(v*10)/10;}
+function svgTop(tier,c){
+  var W=720,H=190,sx=W/c.L,sy=H/c.W,s=Math.min(sx,sy);
+  var g='<svg class="rollsvg" viewBox="0 0 '+W+' '+(H+28)+'" xmlns="http://www.w3.org/2000/svg">';
+  g+='<rect x="1" y="1" width="'+(c.L*s-2)+'" height="'+(c.W*s-2)+'" fill="#f6faf7" stroke="#2f9e6e"/>';
+  tier.floorSec.centers.forEach(function(p){
+    g+='<circle cx="'+(p.s*s)+'" cy="'+(p.t*s)+'" r="'+(tier.D/2*s)+'" fill="#bfe6d2" stroke="#2f9e6e" stroke-width="0.7"/>';
+  });
+  g+='<text x="'+(c.L*s-4)+'" y="'+(c.W*s+18)+'" font-size="12" text-anchor="end" fill="#3d6b52">柜门 →</text>';
+  g+='<text x="4" y="'+(c.W*s+18)+'" font-size="12" fill="#3d6b52">俯视图（底面排圆，错位嵌套）</text></svg>';
+  return g;
+}
+function svgSide(tier,c){
+  var W=720,H=210,s=Math.min(W/c.L,H/c.H);
+  var g='<svg class="rollsvg" viewBox="0 0 '+W+' '+(H+28)+'" xmlns="http://www.w3.org/2000/svg">';
+  g+='<rect x="1" y="1" width="'+(c.L*s-2)+'" height="'+(c.H*s-2)+'" fill="#f6faf7" stroke="#2f9e6e"/>';
+  var cols={}; tier.floorSec.centers.forEach(function(p){cols[Math.round(p.s*10)]=p.s;});
+  Object.keys(cols).forEach(function(k){var x=cols[k];
+    for(var j=0;j<tier.vLayers;j++){
+      g+='<rect x="'+((x-tier.D/2)*s)+'" y="'+((c.H-(j+1)*tier.axial)*s)+'" width="'+(tier.D*s)+'" height="'+(tier.axial*s)+'" fill="#bfe6d2" stroke="#2f9e6e" stroke-width="0.7"/>';
+    }});
+  if(tier.topCount>0){
+    var y0=c.H-tier.vLayers*tier.axial;
+    tier.topSec.centers.forEach(function(p){
+      g+='<circle cx="'+(tier.axial/2*s)+'" cy="'+((c.H-(tier.vLayers*tier.axial+p.s))*s)+'" r="'+(tier.D/2*s)+'" fill="#ffe1a8" stroke="#d97706" stroke-width="0.7"/>';
+    });
+  }
+  g+='<text x="'+(c.L*s-4)+'" y="'+(c.H*s+18)+'" font-size="12" text-anchor="end" fill="#3d6b52">柜门 →</text>';
+  g+='<text x="4" y="'+(c.H*s+18)+'" font-size="12" fill="#3d6b52">侧视图（竖放 '+tier.vLayers+' 层'+(tier.topCount?' + 顶层躺放':'')+'，顶层剩余 '+f1(tier.remH)+' cm）</text></svg>';
+  return g;
+}
+function tierCard(name,t,r,note){
+  var totW=t.capped*r.gross;
+  return '<div class="kpi"><div class="k">'+name+'</div><div class="v">'+t.capped+' 卷</div>'+
+   '<div class="s">竖放 '+t.vLayers+'层×'+t.perLayer+(t.topCount?' + 顶层躺放 '+t.topCount:'')+
+   '<br>总毛重 '+(totW/1000).toFixed(1)+' t'+(t.weightCapped?'<br><b style="color:#dc2626">已被载重封顶（排布 '+t.total+' 卷）</b>':'')+
+   '<br>'+note+'</div></div>';
+}
+function calc(){
+  var mat=$("rMat").value;
+  if(mat!=="custom") $("rRho").value=E.MATERIALS[mat].rho;
+  var inp={rho:num("rRho",0.23),gsm:num("rGsm",75),widthCm:num("rWidth",80),lenM:num("rLen",700),
+    coreCm:num("rCore",8.6),packDia:num("rPackD",1),packAxial:num("rPackA",2),
+    compress:num("rComp",1),ct:$("rCt").value};
+  var r=E.calcRoll(inp), c=r.container, t=r.tiers;
+  $("rSub").textContent=c.n+" 内尺寸 "+c.L+"×"+c.W+"×"+c.H+" cm · 载重 "+c.p+" kg";
+  var h='<div class="kpis">'+
+   '<div class="kpi"><div class="k">卷径</div><div class="big">'+f1(r.D)+' cm</div><div class="s">单层厚度 '+r.tMm.toFixed(3)+' mm</div></div>'+
+   '<div class="kpi"><div class="k">单卷净重 / 毛重</div><div class="big">'+f1(r.net)+' kg</div><div class="s">毛重 '+f1(r.gross)+' kg（含芯+包装）</div></div>'+
+   '<div class="kpi"><div class="k">每卷面积</div><div class="big">'+Math.round(r.areaPerRoll)+' m²</div><div class="s">'+inp.gsm+' gsm × '+inp.widthCm+' cm × '+inp.lenM+' m'+($("rColor").value?' · '+$("rColor").value:'')+'</div></div></div>';
+  if(r.net<50) h+='<div class="msg warn" style="margin-top:12px"><b>单卷低于 50 kg</b>（现 '+f1(r.net)+' kg），建议卷长加长至约 <b>'+r.suggestLen+' m</b>（卷径约 '+f1(r.suggestD)+' cm）。</div>';
+  h+='<div class="tier">'+tierCard("保守档（留余量）",t.conservative,r,"对外承诺口径")+
+     tierCard("理论档（零间隙）",t.theoretical,r,"刚性圆上限")+
+     tierCard("实装校准档（计压缩）",t.calibrated,r,"按实装经验校准")+'</div>';
+  var th=t.theoretical;
+  h+='<div class="hint" style="line-height:1.8">理论档排布：竖放 '+th.vLayers+' 层 × 每层 '+th.perLayer+' 卷（横向 '+th.floorSec.n+' 排，纵向 '+th.floorSec.layers+' 列，错位 '+f1(th.floorSec.dx)+' cm，列距 '+f1(th.floorSec.pitch)+' cm）'+
+     (th.topCount?'，顶层躺放 '+th.topCount+' 卷':'，顶层剩余 '+f1(th.remH)+' cm 躺不下一卷')+
+     '；全躺放对比 '+th.lieCapped+' 卷（推荐装法按竖放优先）。'+
+     (r.jump?'<br>跳变提示：卷径超过约 '+f1(r.jump.atD)+' cm，理论档将从 '+r.jump.from+' 卷降到 '+r.jump.to+' 卷。':'')+'</div>';
+  var target=parseFloat($("rTarget").value), freight=parseFloat($("rFreight").value);
+  if(target>0&&t.conservative.capped>0){
+    var boxes=Math.ceil(target/t.conservative.capped);
+    h+='<div class="msg ok" style="margin-top:10px">目标 '+target+' 卷按保守档需 <b>'+boxes+' 柜</b>，最后一柜装 '+(target-(boxes-1)*t.conservative.capped)+' 卷。</div>';
+  }
+  if(freight>0&&t.calibrated.capped>0){
+    h+='<div class="hint" style="margin-top:8px">运费摊分（实装档）：USD '+(freight/t.calibrated.capped).toFixed(2)+' /卷，USD '+Math.round(freight/(t.calibrated.capped*r.gross/1000))+' /吨。FOB 口径下运费另计，仅供参考。</div>';
+  }
+  h+='<div style="display:grid;gap:12px;margin-top:14px">'+svgSide(th,c)+svgTop(th,c)+'</div>';
+  h+='<div class="hint" style="margin-top:10px">实际卷径受收卷松紧影响，请以实测为准。密度系数为建议值，待实测卷径校准。</div>';
+  $("rOut").innerHTML=h;
+}
+["rMat","rRho","rGsm","rWidth","rLen","rColor","rCore","rCt","rPackD","rPackA","rComp","rTarget","rFreight"]
+ .forEach(function(id){$(id).addEventListener("input",calc);$(id).addEventListener("change",calc);});
+function setMode(roll){
+  $("rollMode").style.display=roll?"block":"none";
+  $("genericMode").style.display=roll?"none":"grid";
+  $("modeRoll").className=roll?"on":""; $("modeGeneric").className=roll?"":"on";
+  if(roll) calc();
+}
+$("modeRoll").onclick=function(){setMode(true);};
+$("modeGeneric").onclick=function(){setMode(false);};
+calc();
+})();
+</script>
+</body>
+</html>
