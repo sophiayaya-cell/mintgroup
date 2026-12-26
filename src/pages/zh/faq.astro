@@ -1,0 +1,15 @@
+---
+import FaqPage from '../../components/FaqPage.astro';
+import { ZH_FAQ_GROUPS } from '../../data/faq-page';
+---
+
+<FaqPage
+  locale="zh"
+  title="无纺布常见问题 — 起订量、交期、样品与规格"
+  heading="常见问题"
+  intro="纺粘、PE 淋膜与 SMS 无纺布卷材的规格、质量、起订量、样品、交期与 FOB 青岛订购条款。"
+  groups={ZH_FAQ_GROUPS}
+  ctaText="还有规格问题？把克重、幅宽、颜色和功能处理发给我们，我们按您的用途推荐。"
+  ctaLabel="联系我们"
+  contactHref="/zh/contact/"
+/>
