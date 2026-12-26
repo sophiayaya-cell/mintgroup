@@ -18,13 +18,13 @@
         {
           "spec": {
             "label": "克重（GSM）",
-            "value": "12-60"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
           "spec": {
             "label": "幅宽（CM）",
-            "value": "320以内"
+            "value": "5-320"
           }
         },
         {
@@ -55,7 +55,7 @@
           "value": "Soft non-woven + high-capacity core",
           "spec": {
             "label": "WEIGHT (GSM)",
-            "value": "12-60"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -63,7 +63,7 @@
           "value": "Adult care / Nursing homes / Home",
           "spec": {
             "label": "WIDTH (CM)",
-            "value": "WITHIN 320"
+            "value": "5-320"
           }
         },
         {
@@ -92,7 +92,7 @@
           "value": "Tela no tejida respetuosa con la piel + núcleo absorbente de alta capacidad",
           "spec": {
             "label": "Peso en gramos (GSM)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -100,7 +100,7 @@
           "value": "Cuidado de adultos/Cuidado de ancianos/Hogar",
           "spec": {
             "label": "Ancho (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -129,7 +129,7 @@
           "value": "نسيج غير منسوج صديق للبشرة + نواة ماصة عالية السعة",
           "spec": {
             "label": "وزن الجرام (جي إس إم)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -137,7 +137,7 @@
           "value": "رعاية الكبار/رعاية المسنين/المنزل",
           "spec": {
             "label": "العرض (سم)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -166,7 +166,7 @@
           "value": "Hautfreundlicher Vliesstoff + saugfähiger Kern mit hoher Kapazität",
           "spec": {
             "label": "Grammgewicht (GSM)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -174,7 +174,7 @@
           "value": "Erwachsenenbetreuung/Altenpflege/Zuhause",
           "spec": {
             "label": "Breite (cm)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -203,7 +203,7 @@
           "value": "Tissu non tissé respectueux de la peau + âme absorbante haute capacité",
           "spec": {
             "label": "Poids en grammes (GSM)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -211,7 +211,7 @@
           "value": "Soins aux adultes/Soins aux personnes âgées/Accueil",
           "spec": {
             "label": "Largeur (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -240,7 +240,7 @@
           "value": "肌にやさしい不織布+高容量の吸収コア",
           "spec": {
             "label": "グラム重量（ GSM ）",
-            "value": "9 -200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -248,7 +248,7 @@
           "value": "成人介護/高齢者介護/在宅",
           "spec": {
             "label": "幅（ CM ）",
-            "value": "10 -320"
+            "value": "5-320"
           }
         },
         {
@@ -277,7 +277,7 @@
           "value": "피부 친화적인 부직포 + 고용량 흡수성 코어",
           "spec": {
             "label": "그램 중량 (GSM)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -285,7 +285,7 @@
           "value": "성인 관리/노인 관리/가정",
           "spec": {
             "label": "너비 (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -314,7 +314,7 @@
           "value": "Легкая для кожи нетканая ткань + впитывающая сердцевина большой емкости",
           "spec": {
             "label": "Вес в граммах (GSM)",
-            "value": "9-200"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -322,7 +322,7 @@
           "value": "Уход за взрослыми/уход за пожилыми людьми/на дому",
           "spec": {
             "label": "Ширина (см)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -353,7 +353,7 @@
           "value": "Vải không dệt mềm + lõi thấm hút cao",
           "spec": {
             "label": "WEIGHT (GSM)",
-            "value": "12-60"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -361,7 +361,7 @@
           "value": "Chăm sóc người lớn / Viện dưỡng lão / Gia đình",
           "spec": {
             "label": "WIDTH (CM)",
-            "value": "TRONG 320"
+            "value": "5-320"
           }
         },
         {
@@ -392,7 +392,7 @@
           "value": "Não tecido macio + núcleo de alta capacidade",
           "spec": {
             "label": "WEIGHT (GSM)",
-            "value": "12-60"
+            "value": "20-60 (SSMMS 25-70)"
           }
         },
         {
@@ -400,7 +400,7 @@
           "value": "Cuidados com adultos / Casas de repouso / Residência",
           "spec": {
             "label": "WIDTH (CM)",
-            "value": "DENTRO DE 320"
+            "value": "5-320"
           }
         },
         {

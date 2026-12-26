@@ -15,6 +15,19 @@ const stats = en
       { value: '3 万吨/年', label: 'PE 淋膜无纺布产能' },
       { value: '最高 3,200 mm', label: '卷材幅宽' },
     ];
+const photos = en
+  ? [
+      { src: '/images/factory/warehouse-rolls.webp', width: 972, height: 548, alt: 'Finished nonwoven rolls stored in the warehouse', caption: 'Finished nonwoven rolls in warehouse' },
+      { src: '/images/factory/laminated-roll-line.webp', width: 1200, height: 1600, alt: 'Blue PE-laminated nonwoven roll on the production line', caption: 'PE-laminated roll on the production line' },
+      { src: '/images/factory/slitting-rewinding.webp', width: 1200, height: 900, alt: 'Slitting and rewinding equipment with blue nonwoven roll', caption: 'Slitting and rewinding' },
+      { src: '/images/factory/pengxu-factory-gate.webp', width: 1200, height: 382, alt: 'Gate of Shandong Pengxu Environmental Protection Materials Co., Ltd. in Zibo', caption: 'Shandong Pengxu factory, Zibo — part of the Pengxu group' },
+    ]
+  : [
+      { src: '/images/factory/warehouse-rolls.webp', width: 972, height: 548, alt: '仓库中的无纺布成品卷材', caption: '无纺布成品卷材仓库' },
+      { src: '/images/factory/laminated-roll-line.webp', width: 1200, height: 1600, alt: '产线上的蓝色 PE 淋膜无纺布大卷', caption: 'PE 淋膜大卷在产线' },
+      { src: '/images/factory/slitting-rewinding.webp', width: 1200, height: 900, alt: '分切复卷设备与蓝色无纺布卷材', caption: '分切与复卷' },
+      { src: '/images/factory/pengxu-factory-gate.webp', width: 1200, height: 382, alt: '山东鹏旭环保材料有限公司厂门', caption: '山东鹏旭环保材料有限公司（淄博），鹏旭集团成员' },
+    ];
 ---
 <div class="trust-signals">
   <div class="trust-stats">
@@ -41,6 +54,14 @@ const stats = en
       认证范围为淋膜无纺布生产。
     </p>
   )}
+  <div class="trust-photos">
+    {photos.map((photo, i) => (
+      <figure>
+        <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading={i === 0 ? 'eager' : 'lazy'} />
+        <figcaption>{photo.caption}</figcaption>
+      </figure>
+    ))}
+  </div>
 </div>
 
 <style>
@@ -56,7 +77,18 @@ const stats = en
   .trust-stat strong { color: var(--primary-dark); font-size: 1.25rem; }
   .trust-stat span { color: var(--muted); font-size: .88rem; }
   .trust-signals p { margin: 0; color: var(--muted); font-size: .98rem; line-height: 1.75; }
+  .trust-photos {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+    margin-top: 18px; text-align: left;
+  }
+  .trust-photos figure { margin: 0; }
+  .trust-photos img {
+    width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block;
+    border-radius: 12px; border: 1px solid var(--border);
+  }
+  .trust-photos figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
   @media (max-width: 650px) {
+    .trust-photos { grid-template-columns: 1fr; }
     .trust-stats { grid-template-columns: 1fr; }
   }
 </style>

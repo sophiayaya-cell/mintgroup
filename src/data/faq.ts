@@ -80,7 +80,7 @@ export const EN_PRODUCT_FAQ: Record<string, { question: string; answer: string }
     {
       question: 'What GSM and slit widths can you supply?',
       answer:
-        'Spunbond rolls are available from 9 to 200 GSM, slit to widths from 10 to 320 cm. Send your target GSM and width and we will match the roll format to your converting line.',
+        'Spunbond rolls are available from 10 to 200 GSM, in slit/custom widths from 50 to 3,200 mm. Send your target GSM and width and we will match the roll format to your converting line.',
     },
     {
       question: 'Which functional treatments are available?',
@@ -123,7 +123,7 @@ export const EN_PRODUCT_FAQ: Record<string, { question: string; answer: string }
     {
       question: 'What GSM and widths are available?',
       answer:
-        'SMS rolls are typically supplied from 12 to 60 GSM, in widths up to approximately 320 cm, with slitting according to converter requirements.',
+        'SMS rolls are supplied from 20 to 60 GSM (SSMMS 25 to 70 GSM), in slit/custom widths from 50 to 3,200 mm according to converter requirements.',
     },
     {
       question: 'How is barrier performance confirmed?',

@@ -37,11 +37,11 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
   'spunbond-non-woven-fabric': {
     name: 'Spunbond Nonwoven Fabric',
     seoTitle: 'Spunbond Rolls for Diapers & Sanitary Napkins · MINT Hygiene',
-    tagline: 'Engineered PP nonwoven rolls for hygiene, medical, packaging and agricultural programs.',
+    tagline: 'Engineered PP/PET nonwoven rolls for hygiene, medical, packaging and agricultural programs.',
     seoDescription:
-      'Custom spunbond polypropylene nonwoven fabric for hygiene topsheets, backsheets, medical protection, packaging and agriculture. GSM, width and treatment options.',
+      'Custom PP/PET spunbond nonwoven fabric for hygiene topsheets, backsheets, medical protection, packaging and agriculture. GSM, width and treatment options.',
     summary:
-      'Spunbond nonwoven is made from continuous polypropylene filaments bonded into a strong, breathable sheet. It is a practical base material for converters and product manufacturers that need consistent roll formation, reliable tensile strength and options for hydrophilic, water-repellent or other functional finishes.',
+      'Spunbond nonwoven is made from continuous PP or PET filaments bonded into a strong, breathable sheet. It is a practical base material for converters and product manufacturers that need consistent roll formation, reliable tensile strength and options for hydrophilic, water-repellent or other functional finishes.',
     applications: [
       {
         title: 'Absorbent hygiene',
@@ -61,8 +61,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       },
     ],
     customizations: [
-      'Typical weight range from 9 to 200 GSM',
-      'Slit rolls from 10 to 320 cm in width',
+      'Typical weight range from 10 to 200 GSM',
+      'Slit/custom widths from 50 to 3,200 mm',
       'Custom color and Pantone matching',
       'Hydrophilic, water-repellent, anti-static, UV or other functional treatments',
       'Roll length, core size, winding direction and packaging requirements',
@@ -75,10 +75,10 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       'Product test reports and current quality documents available for review',
     ],
     specs: [
-      { label: 'Material', value: 'Polypropylene spunbond' },
+      { label: 'Material', value: 'PP/PET spunbond' },
       { label: 'Construction', value: 'S / SS / SSS / SMS / SSMMS' },
-      { label: 'Weight', value: 'Typical 9–200 GSM' },
-      { label: 'Width', value: '10–320 cm, slitting available' },
+      { label: 'Weight', value: 'Typical 10–200 GSM' },
+      { label: 'Width', value: '50–3,200 mm, slitting available' },
       { label: 'Color', value: 'Custom color / Pantone matching' },
       { label: 'Treatment', value: 'Hydrophilic, water-repellent and other options' },
     ],
@@ -121,8 +121,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       },
     ],
     customizations: [
-      'Typical weight range from 12 to 60 GSM',
-      'Widths up to approximately 320 cm',
+      'SMS 20–60 GSM, SSMMS 25–70 GSM',
+      'Slit/custom widths from 50 to 3,200 mm',
       'Alcohol, water or plasma-repellent finishing where required',
       'Color matching and roll packaging options',
       'Slitting and edge treatment according to converter requirements',
@@ -136,8 +136,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     ],
     specs: [
       { label: 'Construction', value: 'Spunbond / meltblown / spunbond' },
-      { label: 'Weight', value: 'Typical 12–60 GSM' },
-      { label: 'Width', value: 'Up to approximately 320 cm' },
+      { label: 'Weight', value: 'SMS 20–60 GSM, SSMMS 25–70 GSM' },
+      { label: 'Width', value: '50–3,200 mm, slitting available' },
       { label: 'Finishing', value: 'Selected repellent or functional treatments' },
       { label: 'Use', value: 'Surgical, isolation and protective articles' },
     ],
@@ -179,8 +179,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       },
     ],
     customizations: [
-      'Typical weight range from 25 to 100 GSM, subject to construction',
-      'Widths from 10 to 320 cm',
+      'Typical total weight from 25 to 90 GSM, subject to construction',
+      'Slit/custom widths from 50 to 3,200 mm',
       'Microporous breathable or water-resistant film options',
       'Custom color and Pantone matching',
       'Roll length, packing and slitting requirements',
@@ -196,8 +196,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       { label: 'Construction', value: 'Nonwoven with functional film or coating' },
       { label: 'Base fabric', value: '15–60 GSM' },
       { label: 'PE film', value: '10–30 GSM, breathable PE available' },
-      { label: 'Weight', value: 'Typical 25–100 GSM' },
-      { label: 'Width', value: '10–320 cm' },
+      { label: 'Weight', value: 'Typical 25–90 GSM' },
+      { label: 'Width', value: '50–3,200 mm' },
       { label: 'Color', value: 'Custom color available' },
       { label: 'Function', value: 'Water-resistant or microporous breathable options' },
     ],
