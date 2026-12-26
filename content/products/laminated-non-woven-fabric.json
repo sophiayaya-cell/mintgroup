@@ -17,13 +17,13 @@
         {
           "spec": {
             "label": "克重（GSM）",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "spec": {
             "label": "幅宽（CM）",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -48,13 +48,13 @@
         {
           "spec": {
             "label": "WEIGHT (GSM)",
-            "value": "25-200"
+            "value": "25-90"
           }
         },
         {
           "spec": {
             "label": "WIDTH (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -78,18 +78,18 @@
       "specs": [
         {
           "label": "Peso en gramos (GSM)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "Peso en gramos (GSM)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "Ancho (CM)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "Ancho (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -115,18 +115,18 @@
       "specs": [
         {
           "label": "وزن الجرام (جي إس إم)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "وزن الجرام (جي إس إم)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "العرض (سم)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "العرض (سم)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -152,18 +152,18 @@
       "specs": [
         {
           "label": "Grammgewicht (GSM)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "Grammgewicht (GSM)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "Breite (cm)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "Breite (cm)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -189,18 +189,18 @@
       "specs": [
         {
           "label": "Poids en grammes (GSM)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "Poids en grammes (GSM)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "Largeur (CM)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "Largeur (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -226,18 +226,18 @@
       "specs": [
         {
           "label": "グラム重量（ GSM ）",
-          "value": "25 ～ 100人",
+          "value": "25-90",
           "spec": {
             "label": "グラム重量（ GSM ）",
-            "value": "25 ～ 100人"
+            "value": "25-90"
           }
         },
         {
           "label": "幅（ CM ）",
-          "value": "10 -320",
+          "value": "5-320",
           "spec": {
             "label": "幅（ CM ）",
-            "value": "10 -320"
+            "value": "5-320"
           }
         },
         {
@@ -263,18 +263,18 @@
       "specs": [
         {
           "label": "그램 중량 (GSM)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "그램 중량 (GSM)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "너비 (CM)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "너비 (CM)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {
@@ -300,18 +300,18 @@
       "specs": [
         {
           "label": "Вес в граммах (GSM)",
-          "value": "25-100",
+          "value": "25-90",
           "spec": {
             "label": "Вес в граммах (GSM)",
-            "value": "25-100"
+            "value": "25-90"
           }
         },
         {
           "label": "Ширина (см)",
-          "value": "10-320",
+          "value": "5-320",
           "spec": {
             "label": "Ширина (см)",
-            "value": "10-320"
+            "value": "5-320"
           }
         },
         {

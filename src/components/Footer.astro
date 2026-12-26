@@ -16,6 +16,9 @@ const year = new Date().getFullYear();
     <div class="footer-grid">
       <div>
         <strong>{SITE[locale].name}</strong>
+        {(locale === 'en' || locale === 'zh') && (
+          <span>{locale === 'en' ? '淄博鹏旭卫生用品有限公司' : 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.'}</span>
+        )}
         <p>{locale === 'en' ? 'Nonwoven fabrics, medical care pads and OEM supply from Zibo, China.' : t.introText}</p>
       </div>
       {locale === 'en' && (
@@ -24,6 +27,14 @@ const year = new Date().getFullYear();
           <a href="/en/applications/">Applications</a>
           <a href="/en/guides/">Buying guides</a>
           <a href="/en/products/">Products</a>
+          <a href="/en/faq/">FAQ</a>
+        </div>
+      )}
+      {locale === 'zh' && (
+        <div>
+          <strong>买家资源</strong>
+          <a href="/zh/products/">产品</a>
+          <a href="/zh/faq/">常见问题</a>
         </div>
       )}
       <div>

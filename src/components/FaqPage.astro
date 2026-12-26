@@ -1,0 +1,82 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { FaqGroup } from '../data/faq-page';
+
+interface Props {
+  locale: 'en' | 'zh';
+  title: string;
+  heading: string;
+  intro: string;
+  groups: FaqGroup[];
+  ctaText: string;
+  ctaLabel: string;
+  contactHref: string;
+}
+const { locale, title, heading, intro, groups, ctaText, ctaLabel, contactHref } = Astro.props;
+const items = groups.flatMap((g) => g.items);
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: { '@type': 'Answer', text: item.answer },
+  })),
+};
+const plannerUrl = 'https://www.mint-gp.com/tools/container-loading-planner';
+const renderAnswer = (answer: string) =>
+  answer.replace(
+    'mint-gp.com/tools/container-loading-planner',
+    `<a href="${plannerUrl}">container loading planner</a>`,
+  );
+---
+
+<BaseLayout locale={locale} title={title} description={intro} alternateLocales={['en', 'zh']}>
+  <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+  <section>
+    <div class="container" style="max-width:860px;">
+      <header class="page-intro">
+        <h1>{heading}</h1>
+        <p>{intro}</p>
+      </header>
+      {groups.map((group) => (
+        <div class="faq-group">
+          <h2>{group.title}</h2>
+          {group.items.map((item) => (
+            <details class="faq-item">
+              <summary>{item.question}</summary>
+              <p set:html={renderAnswer(item.answer)} />
+            </details>
+          ))}
+        </div>
+      ))}
+      <div class="resource-cta">
+        <p>{ctaText}</p>
+        <a class="btn" href={contactHref}>{ctaLabel}</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .page-intro { text-align: center; margin-bottom: 30px; }
+  .page-intro h1 { margin: 8px 0 12px; font-size: clamp(2rem, 5vw, 3rem); color: var(--primary-dark); }
+  .page-intro p { color: var(--muted); font-size: 1.05rem; }
+  .faq-group { margin-bottom: 28px; }
+  .faq-group h2 { color: var(--primary-dark); font-size: 1.35rem; margin: 0 0 12px; }
+  .faq-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px;
+  }
+  .faq-item summary { cursor: pointer; font-weight: 650; color: var(--text); }
+  .faq-item p { color: var(--muted); margin: 12px 0 4px; line-height: 1.65; }
+  .resource-cta {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    margin-top: 32px; padding: 24px; border-radius: var(--radius);
+    background: #eaf3ee; border: 1px solid var(--border);
+  }
+  .resource-cta p { margin: 0; color: var(--muted); }
+  @media (max-width: 700px) {
+    .resource-cta { flex-direction: column; align-items: flex-start; }
+  }
+</style>

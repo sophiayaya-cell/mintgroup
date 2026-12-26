@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { UI } from '../../i18n/ui';
+import TrustSignals from '../../components/TrustSignals.astro';
 const t = UI.zh;
 ---
 <BaseLayout locale="zh" title={t.seoTitle}>
@@ -20,6 +21,7 @@ const t = UI.zh;
     <div class="container" style="max-width:760px;text-align:center;">
       <h2 class="section-title">{t.introTitle}</h2>
       <p style="color:var(--muted);font-size:1.05rem;">{t.introText}</p>
+      <TrustSignals locale="zh" />
     </div>
   </section>
 </BaseLayout>

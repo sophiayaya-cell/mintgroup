@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { UI } from '../../i18n/ui';
+import TrustSignals from '../../components/TrustSignals.astro';
 const t = UI.en;
 ---
 <BaseLayout locale="en" title="About">
@@ -19,6 +20,7 @@ const t = UI.en;
     <div class="container" style="max-width:760px;">
       <h1 class="section-title">{t.aboutTitle}</h1>
       <p style="color:var(--muted);font-size:1.05rem;text-align:center;">{t.aboutText}</p>
+      <TrustSignals locale="en" />
     </div>
   </section>
 </BaseLayout>

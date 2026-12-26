@@ -4,6 +4,7 @@ import { UI } from '../../i18n/ui';
 import { PRODUCTS, PRODUCT_GROUP_ORDER, APPLICATION_ORDER, productGroup, productApplication } from '../../data/products';
 import { pick } from '../../i18n/util';
 import { EN_APPLICATION_PAGES, EN_GUIDE_PAGES } from '../../data/english-seo';
+import TrustSignals from '../../components/TrustSignals.astro';
 const t = UI.en;
 const priority = ['spunbond-non-woven-fabric','laminated-nonwoven-fabric','sms-nonwoven-fabric'];
 const orderedProducts = [...PRODUCTS].sort((a,b)=>{const ai=priority.indexOf(a.slug),bi=priority.indexOf(b.slug);return (ai<0?99:ai)-(bi<0?99:bi);});
@@ -29,6 +30,7 @@ const groupedProducts = PRODUCT_GROUP_ORDER.map((g)=>({group:g,label:groupLabels
     <div class="container" style="max-width:760px;text-align:center;">
       <h2 class="section-title">{t.introTitle}</h2>
       <p style="color:var(--muted);font-size:1.05rem;">{t.introText}</p>
+      <TrustSignals locale="en" />
     </div>
   </section>
 

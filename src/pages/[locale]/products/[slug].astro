@@ -5,7 +5,7 @@ import { LABELS } from '../../../i18n/labels';
 import { pick } from '../../../i18n/util';
 import { translateCategory } from '../../../i18n/categories';
 import { PRODUCTS } from '../../../data/products';
-import { PRODUCT_FAQ } from '../../../data/faq';
+import { PRODUCT_FAQ, EN_PRODUCT_FAQ } from '../../../data/faq';
 import {
   EN_APPLICATION_PAGES,
   EN_GUIDE_PAGES,
@@ -36,10 +36,13 @@ const quoteHref = `/${locale}/contact/?product=${encodeURIComponent(product.slug
 const sampleHref = `/${locale}/contact/?product=${encodeURIComponent(product.slug)}&intent=sample`;
 const responsiveProductImage = (path: string, width: 480 | 960) =>
   path.replace(/\.(jpe?g|png)$/i, `-${width}.webp`);
-const faqItems = PRODUCT_FAQ.map((item) => ({
-  question: pick(item.q, locale),
-  answer: pick(item.a, locale),
-}));
+const faqItems =
+  locale === 'en' && EN_PRODUCT_FAQ[product.slug]
+    ? EN_PRODUCT_FAQ[product.slug]
+    : PRODUCT_FAQ.map((item) => ({
+        question: pick(item.q, locale),
+        answer: pick(item.a, locale),
+      }));
 const relatedApplications =
   locale === 'en' && english
     ? english.relatedApplications
@@ -65,7 +68,7 @@ const faqJsonLd = {
   })),
 };
 ---
-<BaseLayout locale={locale} title={displayName} description={displayDescription} type="product">
+<BaseLayout locale={locale} title={english?.seoTitle ?? displayName} description={displayDescription} type="product">
   <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
   <section>
     <div class="container" style="max-width:880px;">
