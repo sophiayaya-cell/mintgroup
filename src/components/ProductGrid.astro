@@ -56,6 +56,14 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
         : `${t.product1Desc} ${t.product2Desc} ${t.product3Desc}`}
     </p>
 
+    {(locale === 'en' || locale === 'zh') && (
+      <p style="text-align:center;margin:0 0 26px;">
+        <a class="btn btn-ghost" href="/ZIBO_MINT_CATALOG.pdf" download>
+          {locale === 'en' ? 'Download product catalog (PDF)' : '下载产品目录（PDF）'}
+        </a>
+      </p>
+    )}
+
     {
       PRODUCT_CATEGORIES.length > 0 && (
         <div id="cat-filter" style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 24px;">
@@ -77,6 +85,9 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
       {
         app.items.map((p, index) => {
           const pi = pick(p.i18n, locale);
+          const categoryLabel = p.category ? translateCategory(p.category, locale) : '';
+          const showCategory =
+            categoryLabel.trim().toLowerCase() !== pi.name.trim().toLowerCase();
           return (
             <a
               href={`/${locale}/products/${p.slug}`}
@@ -89,7 +100,7 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
                     src={responsiveProductImage(p.image, 480)}
                     srcset={`${responsiveProductImage(p.image, 480)} 480w, ${responsiveProductImage(p.image, 960)} 960w`}
                     sizes="(max-width: 640px) calc(100vw - 40px), 330px"
-                    alt={pi.name}
+                    alt={locale === 'en' ? `${pi.name} roll` : pi.name}
                     width="480"
                     height="480"
                     loading={index < 2 ? 'eager' : 'lazy'}
@@ -101,8 +112,8 @@ const responsiveProductImage = (path: string, width: 480 | 960) =>
                 )}
               </div>
               <div style="padding:20px;">
-                {p.category && (
-                  <span style="display:inline-block;font-size:.75rem;color:var(--primary);background:#eaf3ee;border-radius:999px;padding:2px 10px;margin-bottom:8px;">{translateCategory(p.category, locale)}</span>
+                {showCategory && (
+                  <span style="display:inline-block;font-size:.75rem;color:var(--primary);background:#eaf3ee;border-radius:999px;padding:2px 10px;margin-bottom:8px;">{categoryLabel}</span>
                 )}
                 <h3 style="margin:0 0 10px;color:var(--primary-dark);">{pi.name}</h3>
                 <p style="margin:0;color:var(--muted);">{pi.tagline}</p>

@@ -1,5 +1,6 @@
 export interface EnglishProductDetail {
   name: string;
+  seoTitle?: string;
   tagline: string;
   seoDescription: string;
   summary: string;
@@ -35,6 +36,7 @@ export interface EnglishGuidePage {
 export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
   'spunbond-non-woven-fabric': {
     name: 'Spunbond Nonwoven Fabric',
+    seoTitle: 'Spunbond Rolls for Diapers & Sanitary Napkins · MINT Hygiene',
     tagline: 'Engineered PP nonwoven rolls for hygiene, medical, packaging and agricultural programs.',
     seoDescription:
       'Custom spunbond polypropylene nonwoven fabric for hygiene topsheets, backsheets, medical protection, packaging and agriculture. GSM, width and treatment options.',
@@ -74,6 +76,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     ],
     specs: [
       { label: 'Material', value: 'Polypropylene spunbond' },
+      { label: 'Construction', value: 'S / SS / SSS / SMS / SSMMS' },
       { label: 'Weight', value: 'Typical 9–200 GSM' },
       { label: 'Width', value: '10–320 cm, slitting available' },
       { label: 'Color', value: 'Custom color / Pantone matching' },
@@ -93,6 +96,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
   },
   'sms-nonwoven-fabric': {
     name: 'SMS Nonwoven Fabric',
+    seoTitle: 'SMS Nonwoven Fabric for Medical & Protective Use · MINT Hygiene',
     tagline: 'A spunbond–meltblown–spunbond composite for breathable protective barriers.',
     seoDescription:
       'SMS nonwoven fabric for surgical gowns, isolation apparel, drapes and protective products. Discuss GSM, barrier performance, width and finishing requirements.',
@@ -146,6 +150,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
   },
   'laminated-nonwoven-fabric': {
     name: 'Laminated Nonwoven Fabric',
+    seoTitle: 'PE-Laminated Nonwoven Fabric for Hygiene Backsheets · MINT Hygiene',
     tagline: 'Water-resistant, breathable and printable laminates for demanding disposable products.',
     seoDescription:
       'PE-laminated nonwoven fabric for hygiene backsheets, underpad barrier layers, medical drapes and protective products. Breathable or standard film options.',
@@ -189,6 +194,8 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     ],
     specs: [
       { label: 'Construction', value: 'Nonwoven with functional film or coating' },
+      { label: 'Base fabric', value: '15–60 GSM' },
+      { label: 'PE film', value: '10–30 GSM, breathable PE available' },
       { label: 'Weight', value: 'Typical 25–100 GSM' },
       { label: 'Width', value: '10–320 cm' },
       { label: 'Color', value: 'Custom color available' },

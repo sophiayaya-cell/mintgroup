@@ -1,0 +1,62 @@
+---
+interface Props {
+  locale: 'en' | 'zh';
+}
+const { locale } = Astro.props;
+const en = locale === 'en';
+const stats = en
+  ? [
+      { value: '300,000 t/year', label: 'Spunbond nonwoven capacity' },
+      { value: '30,000 t/year', label: 'PE-laminated nonwoven capacity' },
+      { value: 'Up to 3,200 mm', label: 'Roll width' },
+    ]
+  : [
+      { value: '30 万吨/年', label: '纺粘无纺布产能' },
+      { value: '3 万吨/年', label: 'PE 淋膜无纺布产能' },
+      { value: '最高 3,200 mm', label: '卷材幅宽' },
+    ];
+---
+<div class="trust-signals">
+  <div class="trust-stats">
+    {stats.map((stat) => (
+      <div class="trust-stat">
+        <strong>{stat.value}</strong>
+        <span>{stat.label}</span>
+      </div>
+    ))}
+  </div>
+  {en ? (
+    <p>
+      ZIBO MINT HYGIENE PRODUCTS CO., LTD. is the English name of 淄博鹏旭卫生用品有限公司.
+      Together with Shandong Pengxu Environmental Protection Materials Co., Ltd.
+      （山东鹏旭环保材料有限公司）, we belong to the same group. The group's laminated
+      nonwoven production is certified to ISO 9001:2015 (Certificate No. 40626Q00109R001,
+      valid to June 2029); the certification scope covers laminated nonwoven production.
+    </p>
+  ) : (
+    <p>
+      淄博鹏旭卫生用品有限公司的英文名为 ZIBO MINT HYGIENE PRODUCTS CO., LTD.，
+      与山东鹏旭环保材料有限公司属于同一集团。集团的淋膜无纺布生产已通过
+      ISO 9001:2015 质量管理体系认证（证书号 40626Q00109R001，有效期至 2029 年 6 月），
+      认证范围为淋膜无纺布生产。
+    </p>
+  )}
+</div>
+
+<style>
+  .trust-signals { margin-top: 28px; text-align: center; }
+  .trust-stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+    margin-bottom: 18px;
+  }
+  .trust-stat {
+    display: flex; flex-direction: column; gap: 4px; padding: 16px 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .trust-stat strong { color: var(--primary-dark); font-size: 1.25rem; }
+  .trust-stat span { color: var(--muted); font-size: .88rem; }
+  .trust-signals p { margin: 0; color: var(--muted); font-size: .98rem; line-height: 1.75; }
+  @media (max-width: 650px) {
+    .trust-stats { grid-template-columns: 1fr; }
+  }
+</style>
