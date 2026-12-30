@@ -104,12 +104,33 @@ const ogLocales: Record<Locale, string> = {
 const orgJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
-  name: siteName,
+  name: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.',
+  legalName: 'ZIBO MINT HYGIENE PRODUCTS CO., LTD.',
+  alternateName: ['淄博鹏旭卫生用品有限公司', 'MINT Hygiene', '鹏旭卫生'],
   url: new URL('/', origin).toString(),
   logo: new URL('/mint-logo-300.webp', origin).toString(),
-  description: TAGLINE[locale],
+  description:
+    'Chinese manufacturer and exporter of spunbond nonwoven, PE-laminated nonwoven and SMS nonwoven fabric rolls for absorbent hygiene, medical and protective products. Part of the Pengxu group in Zibo, Shandong.',
   email: CONTACT.email,
   telephone: CONTACT.phone,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Room 1604, Building 17, Hongcheng International Plaza, Zhangdian District',
+    addressLocality: 'Zibo',
+    addressRegion: 'Shandong',
+    addressCountry: 'CN',
+  },
+  parentOrganization: {
+    '@type': 'Organization',
+    name: 'Pengxu Group',
+    alternateName: '鹏旭集团',
+  },
+  knowsAbout: [
+    'Spunbond nonwoven fabric',
+    'PE-laminated nonwoven fabric',
+    'SMS nonwoven fabric',
+    'Hygiene product raw materials',
+  ],
   sameAs: [new URL(`https://www.facebook.com/${CONTACT.facebook}`).toString()],
 };
 ---

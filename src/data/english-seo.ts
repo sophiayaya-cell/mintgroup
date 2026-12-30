@@ -41,7 +41,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     seoDescription:
       'Custom PP/PET spunbond nonwoven fabric for hygiene topsheets, backsheets, medical protection, packaging and agriculture. GSM, width and treatment options.',
     summary:
-      'Spunbond nonwoven is made from continuous PP or PET filaments bonded into a strong, breathable sheet. It is a practical base material for converters and product manufacturers that need consistent roll formation, reliable tensile strength and options for hydrophilic, water-repellent or other functional finishes.',
+      'ZIBO MINT supplies PP/PET spunbond nonwoven fabric rolls in 10–200 GSM and widths from 50 to 3,200 mm for diaper and sanitary napkin topsheets and backsheets, medical components, packaging and agriculture, with MOQ from 1 ton for white and black. Spunbond nonwoven is made from continuous PP or PET filaments bonded into a strong, breathable sheet. It is a practical base material for converters and product manufacturers that need consistent roll formation, reliable tensile strength and options for hydrophilic, water-repellent or other functional finishes.',
     applications: [
       {
         title: 'Absorbent hygiene',
@@ -81,6 +81,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       { label: 'Width', value: '50–3,200 mm, slitting available' },
       { label: 'Color', value: 'Custom color / Pantone matching' },
       { label: 'Treatment', value: 'Hydrophilic, water-repellent and other options' },
+      { label: 'MOQ', value: 'White/black from 1 ton; blue from 2 tons; other colors from 3 tons' },
     ],
     relatedApplications: [
       'hygiene-product-nonwoven',
@@ -101,7 +102,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     seoDescription:
       'SMS nonwoven fabric for surgical gowns, isolation apparel, drapes and protective products. Discuss GSM, barrier performance, width and finishing requirements.',
     summary:
-      'SMS nonwoven combines two spunbond outer layers with a fine meltblown barrier layer. The construction supports strength, softness and particle or liquid barrier performance while retaining useful air permeability. Final performance should always be confirmed with the test method required by the destination market.',
+      'ZIBO MINT supplies SMS nonwoven fabric rolls (20–60 GSM; SSMMS 25–70 GSM, width 50–3,200 mm) for surgical gowns, drapes, isolation apparel and protective products, with MOQ from 1 ton for white and black. SMS nonwoven combines two spunbond outer layers with a fine meltblown barrier layer. The construction supports strength, softness and particle or liquid barrier performance while retaining useful air permeability. Final performance should always be confirmed with the test method required by the destination market.',
     applications: [
       {
         title: 'Surgical gowns',
@@ -140,6 +141,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       { label: 'Width', value: '50–3,200 mm, slitting available' },
       { label: 'Finishing', value: 'Selected repellent or functional treatments' },
       { label: 'Use', value: 'Surgical, isolation and protective articles' },
+      { label: 'MOQ', value: 'White/black from 1 ton; blue from 2 tons; other colors from 3 tons' },
     ],
     relatedApplications: ['medical-protective-nonwoven', 'hygiene-product-nonwoven'],
     relatedGuides: [
@@ -155,7 +157,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
     seoDescription:
       'PE-laminated nonwoven fabric for hygiene backsheets, underpad barrier layers, medical drapes and protective products. Breathable or standard film options.',
     summary:
-      'Laminated nonwoven combines a nonwoven substrate with a functional film or coating. The construction can provide improved liquid resistance, dimensional stability and surface performance while retaining flexibility for converting, printing and fabrication.',
+      'ZIBO MINT supplies PE-laminated nonwoven fabric rolls (base fabric 15–60 GSM + PE film 10–30 GSM, breathable PE available, width 50–3,200 mm) for hygiene backsheets, underpad barrier layers and medical drapes, with MOQ from 1 ton for white and black. Laminated nonwoven combines a nonwoven substrate with a functional film or coating. The construction can provide improved liquid resistance, dimensional stability and surface performance while retaining flexibility for converting, printing and fabrication.',
     applications: [
       {
         title: 'Hygiene backsheet & underpad barrier layer',
@@ -200,6 +202,7 @@ export const EN_PRODUCT_DETAILS: Record<string, EnglishProductDetail> = {
       { label: 'Width', value: '50–3,200 mm' },
       { label: 'Color', value: 'Custom color available' },
       { label: 'Function', value: 'Water-resistant or microporous breathable options' },
+      { label: 'MOQ', value: 'White/black from 1 ton; blue from 2 tons; other colors from 3 tons' },
     ],
     relatedApplications: [
       'hygiene-product-nonwoven',
