@@ -17,6 +17,17 @@ const { page } = Astro.props;
 const products = page.relatedProducts
   .map((slug) => ({ slug, detail: EN_PRODUCT_DETAILS[slug] }))
   .filter((item) => Boolean(item.detail));
+const faqJsonLd = page.faqs?.length
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: page.faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    }
+  : null;
 const applications = page.relatedApplications
   .map((slug) => EN_APPLICATION_PAGES.find((item) => item.slug === slug))
   .filter((item): item is (typeof EN_APPLICATION_PAGES)[number] => Boolean(item));
@@ -29,6 +40,7 @@ const applications = page.relatedApplications
   type="article"
   alternateLocales={['en']}
 >
+  {faqJsonLd && <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />}
   <section>
     <div class="container content-shell">
       <a class="back-link" href="/en/guides/">← All buying guides</a>
@@ -36,6 +48,9 @@ const applications = page.relatedApplications
         <span>BUYING GUIDE</span>
         <h1>{page.title}</h1>
         <p>{page.intro}</p>
+        {page.updated && (
+          <p class="article-meta">Updated {page.updated} · ZIBO MINT HYGIENE PRODUCTS CO., LTD.</p>
+        )}
       </header>
 
       <nav class="article-toc" aria-label="On this page">
@@ -52,8 +67,40 @@ const applications = page.relatedApplications
           {section.bullets && (
             <ul>{section.bullets.map((item) => <li>{item}</li>)}</ul>
           )}
+          {section.table && (
+            <div class="table-wrap">
+              <table>
+                {section.table.caption && <caption>{section.table.caption}</caption>}
+                <thead>
+                  <tr>{section.table.headers.map((h) => <th>{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {section.table.rows.map((row) => (
+                    <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {section.links && (
+            <div class="guide-links">
+              {section.links.map((link) => <a href={link.href}>{link.label} →</a>)}
+            </div>
+          )}
         </article>
       ))}
+
+      {page.faqs && page.faqs.length > 0 && (
+        <section class="related-section">
+          <h2>Frequently asked questions</h2>
+          {page.faqs.map((item) => (
+            <details class="faq-item">
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+        </section>
+      )}
 
       <section class="related-section">
         <h2>Relevant nonwoven materials</h2>
@@ -96,6 +143,15 @@ const applications = page.relatedApplications
   .article-header > span { color: var(--primary); font-size: .78rem; font-weight: 700; letter-spacing: .12em; }
   .article-header h1 { margin: 8px 0 15px; font-size: clamp(2rem, 5vw, 3rem); color: var(--primary-dark); }
   .article-header p { margin: 0; font-size: 1.12rem; line-height: 1.8; color: var(--muted); }
+  .article-meta { margin-top: 12px !important; font-size: .92rem !important; }
+  .table-wrap { overflow-x: auto; margin-top: 18px; }
+  .table-wrap table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+  .table-wrap caption { text-align: left; font-weight: 650; color: var(--primary-dark); padding-bottom: 8px; }
+  .table-wrap th, .table-wrap td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; }
+  .table-wrap th { background: var(--surface); color: var(--primary-dark); }
+  .faq-item { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 10px; background: var(--surface); }
+  .faq-item summary { cursor: pointer; font-weight: 650; color: var(--primary-dark); }
+  .faq-item p { margin: 10px 0 0; line-height: 1.75; color: var(--muted); }
   .article-toc {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
     padding: 16px 18px; background: var(--surface); border: 1px solid var(--border);
