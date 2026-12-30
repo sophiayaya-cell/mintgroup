@@ -28,7 +28,15 @@ export interface EnglishGuidePage {
   title: string;
   seoDescription: string;
   intro: string;
-  sections: { heading: string; body: string[]; bullets?: string[] }[];
+  updated?: string;
+  sections: {
+    heading: string;
+    body: string[];
+    bullets?: string[];
+    table?: { caption?: string; headers: string[]; rows: string[][] };
+    links?: { label: string; href: string }[];
+  }[];
+  faqs?: { question: string; answer: string }[];
   relatedProducts: string[];
   relatedApplications: string[];
 }
@@ -554,6 +562,103 @@ export const EN_APPLICATION_PAGES: EnglishApplicationPage[] = [
 ];
 
 export const EN_GUIDE_PAGES: EnglishGuidePage[] = [
+  {
+    slug: 'how-to-choose-gsm-spunbond-nonwoven-fabric',
+    title: 'How to Choose GSM for Spunbond Nonwoven Fabric: Topsheet, Backsheet and Hygiene Applications',
+    seoDescription:
+      'Typical GSM ranges for spunbond nonwoven by application: diaper and sanitary topsheets 10–25 gsm, mask outer layers 25–30 gsm, surgical gown SMS 35–60 gsm, shopping bags 60–120 gsm, plus tolerance and quotation guidance.',
+    intro:
+      'Short answer: absorbent hygiene topsheets usually run 10–25 gsm, mask outer layers 25–30 gsm, SMS for surgical gowns 35–60 gsm, agricultural covers 15–30 gsm, and shopping-bag spunbond 60–120 gsm. The right GSM depends on the component the fabric becomes, not on the fabric alone. This guide explains how to pick a starting weight, what changes when you move up or down, and what to send a factory for an accurate quotation.',
+    updated: '30 December 2026',
+    sections: [
+      {
+        heading: 'Typical GSM by application',
+        body: [
+          'Use the table as a starting point for sampling, then confirm on your own converting line. Constructions differ: a hydrophilic topsheet, a water-repellent backsheet base and a printed bag fabric can share a GSM and still behave very differently.',
+        ],
+        table: {
+          caption: 'Common starting GSM ranges by application',
+          headers: ['Application', 'Typical GSM', 'Notes'],
+          rows: [
+            ['Diaper topsheet', '10–25 gsm', 'Lightweight hydrophilic spunbond; softness and liquid strike-through matter more than strength.'],
+            ['Sanitary napkin topsheet', '10–25 gsm', 'Similar range to diaper topsheet; embossing and finish affect hand feel.'],
+            ['Backsheet base fabric (before PE lamination)', 'Within 15–60 gsm base + 10–30 gsm PE film', 'Choose base weight together with film weight and breathability; see our PE-laminated nonwoven page.'],
+            ['Mask outer layer', '25–30 gsm', 'Common spunbond outer layer weight; filtration comes from the meltblown middle layer, not the spunbond.'],
+            ['Surgical gown (SMS)', '35–60 gsm', 'SMS construction for barrier and strength; spunbond alone is not a substitute where a barrier is required.'],
+            ['Agricultural cover', '15–30 gsm', 'Light covers favour light transmission; heavier weights last longer outdoors.'],
+            ['Shopping bags', '60–120 gsm', 'Heavier fabric for load bearing and print quality; colour MOQ applies.'],
+            ['Medical care pads and underpads', 'By construction', 'Weight depends on the pad structure and absorbent core; send your current specification or a sample for matching.'],
+          ],
+        },
+      },
+      {
+        heading: 'What changes when GSM goes up or down',
+        body: [
+          'Higher GSM generally means a thicker, stronger and stiffer sheet with lower breathability and higher material cost per square metre. Lower GSM reduces cost and improves softness and drape, but leaves less margin for tension on high-speed lines and for converting waste.',
+          'GSM and thickness are not proportional. Fibre fineness, loft and calendering all affect thickness at the same weight. If thickness is an acceptance criterion, specify both the tolerance and the test method rather than relying on GSM alone.',
+        ],
+        bullets: [
+          'Cost: material is priced by weight, so GSM is the single biggest lever on cost per piece.',
+          'Strength: heavier fabric tolerates higher line tension and heavier finished products.',
+          'Softness: lighter topsheet weights usually feel softer against skin.',
+          'Breathability: heavier and laminated constructions pass less air and vapour.',
+        ],
+      },
+      {
+        heading: 'Tolerance: plan around ±5%',
+        body: [
+          'Our standard control is gram weight ±5%, width ±1 cm (or ±1%), roll length ±0.5%, with no more than one splice per roll, clearly marked. When you compare quotations, compare on the same nominal GSM and the same tolerance; a cheaper quote at a lower actual weight is not the same product.',
+          'If your line needs tighter control, agree the acceptance criteria in the contract before production and inspect against them.',
+        ],
+      },
+      {
+        heading: 'How to ask a factory for a quotation',
+        body: [
+          'Send four items first: GSM, width, colour and functional treatment (hydrophilic, hydrophobic, anti-static, anti-alcohol or flame-retardant). Add the end product and your target quantity. Roll length normally follows our standard unless your equipment needs a specific length.',
+          'Minimum order depends on colour: white and black from 1 ton, blue from 2 tons, other colours from 3 tons. Standard samples of 1–2 m in standard GSM and width are free with freight collect, and the sample freight is refunded once you place an order. Quotations are normally FOB Qingdao; CIF, CFR, DDP and L/C can be discussed after negotiation.',
+        ],
+        links: [
+          { label: 'Spunbond nonwoven fabric rolls', href: '/en/products/spunbond-non-woven-fabric/' },
+          { label: 'PE-laminated nonwoven for backsheets', href: '/en/products/laminated-nonwoven-fabric/' },
+          { label: 'Ordering, MOQ and sample FAQ', href: '/en/faq/' },
+          { label: 'Container loading planner', href: '/tools/container-loading-planner' },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'What GSM is used for diaper topsheet spunbond?',
+        answer:
+          'Diaper and sanitary napkin topsheet spunbond is typically 10–25 gsm, usually with a hydrophilic finish so liquid passes through quickly into the absorbent core. Confirm softness and strike-through on samples before ordering.',
+      },
+      {
+        question: 'Does higher GSM always mean better quality?',
+        answer:
+          'No. Higher GSM means heavier, stronger and stiffer fabric at higher cost. For topsheets, extra weight can reduce softness and breathability without improving the finished product. Match the weight to the component, then test.',
+      },
+      {
+        question: 'What GSM tolerance should I expect?',
+        answer:
+          'Our standard control is gram weight ±5%, width ±1 cm (or ±1%) and roll length ±0.5%, with no more than one splice per roll, clearly marked. Tighter criteria can be agreed in the contract.',
+      },
+      {
+        question: 'Can I order a custom GSM and width?',
+        answer:
+          'Yes. Spunbond is available in 10–200 gsm with custom widths from 50 to 3,200 mm. Minimum order is 1 ton for white and black, 2 tons for blue and 3 tons for other colours.',
+      },
+      {
+        question: 'What should I send to get an accurate quotation?',
+        answer:
+          'Send the end product, GSM, width, colour, functional treatment and target quantity. With those items we can quote like for like, normally FOB Qingdao, and suggest a sample specification if you are unsure.',
+      },
+    ],
+    relatedProducts: [
+      'spunbond-non-woven-fabric',
+      'laminated-nonwoven-fabric',
+      'sms-nonwoven-fabric',
+    ],
+    relatedApplications: ['hygiene-product-nonwoven', 'medical-protective-nonwoven'],
+  },
   {
     slug: 'how-to-choose-nonwoven-fabric',
     title: 'How to Choose Nonwoven Fabric for a New Product',
