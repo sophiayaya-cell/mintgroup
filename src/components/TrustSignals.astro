@@ -54,6 +54,16 @@ const photos = en
       认证范围为淋膜无纺布生产。
     </p>
   )}
+  <figure class="trust-certificate">
+    <a href="/images/certificates/iso-9001-certificate.webp" target="_blank" rel="noopener">
+      <img
+        src="/images/certificates/iso-9001-certificate.webp"
+        alt={en ? 'ISO 9001:2015 certificate No. 40626Q00109R001 for laminated nonwoven production, Shandong Pengxu Environmental Protection Materials Co., Ltd.' : 'ISO 9001:2015 证书（证书号 40626Q00109R001），山东鹏旭环保材料有限公司淋膜无纺布生产'}
+        width="1200" height="1624" loading="lazy"
+      />
+    </a>
+    <figcaption>{en ? 'ISO 9001:2015 certificate — laminated nonwoven production (click to enlarge)' : 'ISO 9001:2015 证书——淋膜无纺布生产（点击放大）'}</figcaption>
+  </figure>
   <div class="trust-photos">
     {photos.map((photo, i) => (
       <figure>
@@ -87,6 +97,12 @@ const photos = en
     border-radius: 12px; border: 1px solid var(--border);
   }
   .trust-photos figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
+  .trust-certificate { margin: 18px auto 0; max-width: 320px; }
+  .trust-certificate img {
+    width: 100%; height: auto; display: block;
+    border-radius: 12px; border: 1px solid var(--border);
+  }
+  .trust-certificate figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
   @media (max-width: 650px) {
     .trust-photos { grid-template-columns: 1fr; }
     .trust-stats { grid-template-columns: 1fr; }
